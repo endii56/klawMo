@@ -1,0 +1,14 @@
+{
+  "name": "klawmo",
+  "version": "0.1.0",
+  "description": "Monitor local de agentes Claude Code: vivo + coste/malgasto, a partir de los .jsonl de ~/.claude/projects",
+  "type": "module",
+  "private": true,
+  "main": "server.mjs",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

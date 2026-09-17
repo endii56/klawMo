@@ -1,0 +1,13 @@
+{
+  "sources": [
+    { "label": "windows", "path": "C:\\Users\\<TU_USUARIO>\\.claude\\projects" },
+    { "label": "wsl-ubuntu", "path": "\\\\wsl.localhost\\<DISTRO>\\home\\<TU_USUARIO>\\.claude\\projects" }
+  ],
+  "port": 7878,
+  "activeThresholdSeconds": 30,
+  "prices": {
+    "claude-opus-4-8": { "input": 5, "output": 25, "cacheWrite": 6.25, "cacheRead": 0.5 },
+    "claude-sonnet-5": { "input": 3, "output": 15, "cacheWrite": 3.75, "cacheRead": 0.3 },
+    "claude-haiku-4-5-20251001": { "input": 0.8, "output": 4, "cacheWrite": 1, "cacheRead": 0.08 }
+  }
+}

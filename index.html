@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>klawMo</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d12;
+    --panel: #12151c;
+    --panel-2: #171b24;
+    --border: #232836;
+    --text: #e7e9ee;
+    --muted: #8891a3;
+    --accent: #7c9cff;
+    --green: #34d399;
+    --gray: #5b6472;
+    --red: #f87171;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    margin: 0;
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(124,156,255,0.08), transparent),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 24px 60px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand .logo { font-size: 20px; }
+  h1 { font-size: 18px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 13px; }
+
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .stat b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 20px 60px -30px rgba(0,0,0,0.6);
+  }
+
+  .table-scroll { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 12px 14px; white-space: nowrap; }
+  thead th {
+    color: var(--muted);
+    font-weight: 550;
+    text-transform: uppercase;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+  }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s ease; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--panel-2); }
+
+  /* la columna de acciones queda fija a la derecha: siempre visible aunque la tabla
+     tenga que hacer scroll horizontal en pantallas estrechas */
+  .actions-col {
+    position: sticky;
+    right: 0;
+    background: var(--panel);
+    box-shadow: -8px 0 12px -8px rgba(0,0,0,0.5);
+  }
+  tbody tr:hover .actions-col { background: var(--panel-2); }
+  thead .actions-col { background: var(--panel-2); }
+
+  .dot { font-size: 9px; margin-right: 6px; vertical-align: 1px; }
+  .state-active { color: var(--green); }
+  .state-idle { color: var(--gray); }
+  .state-label { font-size: 11px; font-weight: 600; }
+
+  .project { display: flex; flex-direction: column; gap: 2px; }
+  .project .path { font-weight: 560; }
+  .project .branch { color: var(--muted); font-size: 11px; }
+
+  .chip {
+    display: inline-block;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+  }
+
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .cost { font-weight: 600; }
+  .cost.unknown { color: var(--muted); font-weight: 400; }
+  .subcost { color: var(--muted); }
+
+  .action { color: var(--muted); font-size: 12.5px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .ago { color: var(--muted); }
+
+  .del-btn {
+    border: 1px solid rgba(248,113,113,0.3);
+    background: rgba(248,113,113,0.08);
+    color: var(--red);
+    border-radius: 8px;
+    width: 30px;
+    height: 30px;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+    transition: all 0.12s ease;
+  }
+  .del-btn:hover { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+
+  .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .empty .big { font-size: 28px; margin-bottom: 10px; }
+
+  ::-webkit-scrollbar { height: 8px; width: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span class="logo">🦉</span>
+      <div>
+        <h1>klawMo</h1>
+        <div class="subtitle">sesiones de Claude Code, en vivo</div>
+      </div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </header>
+
+  <div class="card">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th></th>
+            <th>Sesión</th>
+            <th>Fuente</th>
+            <th>Modelo</th>
+            <th>Coste</th>
+            <th>Subagentes</th>
+            <th>Tokens</th>
+            <th>Última acción</th>
+            <th>Hace</th>
+            <th class="actions-col"></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div id="empty" class="empty" hidden>
+      <div class="big">🌙</div>
+      Sin sesiones detectadas todavía.
+    </div>
+  </div>
+</div>
+
+<script>
+function formatAgo(ms) {
+  const diff = Date.now() - ms;
+  if (diff < 1000) return 'ahora';
+  const s = Math.floor(diff / 1000);
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + 'h';
+  return Math.floor(h / 24) + 'd';
+}
+
+function formatUsd(value) {
+  return '$' + value.toFixed(2);
+}
+
+function formatCost(session) {
+  if (!session.costByModelKnown) return '<span class="cost unknown">sin precio</span>';
+  return `<span class="cost">${formatUsd(session.totalCostUsd)}</span>`;
+}
+
+function formatCompact(n) {
+  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+}
+
+function formatTokens(tokens) {
+  const total = tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead;
+  return formatCompact(total);
+}
+
+function shortPath(cwd, fallback) {
+  if (!cwd) return fallback;
+  const parts = cwd.split(/[\\/]/).filter(Boolean);
+  return parts.slice(-2).join('/');
+}
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderStats(sessions) {
+  const active = sessions.filter((s) => s.state === 'active').length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat">🟢 activas <b>${active}</b></div>
+    <div class="stat">sesiones <b>${sessions.length}</b></div>
+  `;
+}
+
+async function deleteSession(id) {
+  if (!confirm('¿Borrar esta sesión? Esto elimina el fichero .jsonl de disco y no se puede deshacer.')) return;
+  try {
+    const res = await fetch('/api/session/' + encodeURIComponent(id), { method: 'DELETE' });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      alert('No se pudo borrar: ' + (body.error || res.status));
+      return;
+    }
+    refresh();
+  } catch (err) {
+    alert('No se pudo borrar: ' + err.message);
+  }
+}
+window.deleteSession = deleteSession;
+
+async function refresh() {
+  let sessions;
+  try {
+    const res = await fetch('/api/sessions');
+    sessions = await res.json();
+  } catch {
+    return;
+  }
+
+  const rows = document.getElementById('rows');
+  const empty = document.getElementById('empty');
+  renderStats(sessions);
+
+  if (sessions.length === 0) {
+    rows.innerHTML = '';
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+
+  rows.innerHTML = sessions.map((s) => `
+    <tr>
+      <td>
+        <span class="dot ${s.state === 'active' ? 'state-active' : 'state-idle'}">●</span>
+        <span class="state-label ${s.state === 'active' ? 'state-active' : 'state-idle'}">${s.state === 'active' ? 'activa' : 'inactiva'}</span>
+      </td>
+      <td>
+        <div class="project">
+          <span class="path">${escapeHtml(s.title || shortPath(s.cwd, s.projectFolder))}</span>
+          <span class="branch">${escapeHtml(shortPath(s.cwd, s.projectFolder))}${s.gitBranch ? ' · ' + escapeHtml(s.gitBranch) : ''}</span>
+        </div>
+      </td>
+      <td><span class="chip">${escapeHtml(s.sourceLabel)}</span></td>
+      <td>${s.models.map((m) => `<span class="chip">${escapeHtml(m)}</span>`).join(' ') || '-'}</td>
+      <td class="num">${formatCost(s)}</td>
+      <td class="num subcost">${s.subagentCostUsd > 0 ? formatUsd(s.subagentCostUsd) : '-'}</td>
+      <td class="num">${formatTokens(s.tokens)}</td>
+      <td class="action" title="${escapeHtml(s.lastAction || '')}">${escapeHtml(s.lastAction || '-')}</td>
+      <td class="ago">${formatAgo(s.lastSeenMs)}</td>
+      <td class="actions-col"><button class="del-btn" title="Borrar sesión" onclick="deleteSession('${s.id}')">🗑</button></td>
+    </tr>
+  `).join('');
+}
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
