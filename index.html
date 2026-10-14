@@ -124,7 +124,8 @@
     line-height: 1;
     transition: all 0.12s ease;
   }
-  .del-btn:hover { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+  .del-btn:hover:not(:disabled) { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+  .del-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 
   .toolbar {
     display: flex;
@@ -159,6 +160,60 @@
   .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
   .empty .big { font-size: 28px; margin-bottom: 10px; }
 
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+  .tab-btn {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
+
+  .searchbar { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .search-input {
+    width: 100%;
+    max-width: 340px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: var(--text);
+    font-size: 13px;
+  }
+  .search-input::placeholder { color: var(--muted); }
+  .search-input:focus { outline: none; border-color: var(--accent); }
+
+  .repo-group:not(:first-child) .repo-title { border-top: 1px solid var(--border); }
+  .repo-title {
+    padding: 10px 14px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .repo-title .err { color: var(--red); text-transform: none; font-weight: 500; letter-spacing: normal; }
+  .badge-current { color: var(--accent); font-weight: 600; font-size: 10.5px; text-transform: uppercase; }
+  .pending { color: var(--muted); font-size: 11.5px; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .wt-size { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pr-open { color: var(--accent); font-size: 11.5px; }
+  .pr-merged { color: var(--green); font-size: 11.5px; }
+  .pr-closed { color: var(--gray); font-size: 11.5px; }
+  .ext-link { color: var(--text); font-weight: 600; text-decoration: none; }
+  .ext-link:hover { color: var(--accent); text-decoration: underline; }
+
   .copy-btn {
     border: 1px solid var(--border);
     background: var(--panel-2);
@@ -171,7 +226,10 @@
     line-height: 1;
     transition: all 0.12s ease;
   }
-  .copy-btn:hover { background: var(--border); color: var(--text); }
+  .copy-btn:hover:not(:disabled) { background: var(--border); color: var(--text); }
+  .copy-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .folder-btn { width: 30px; height: 30px; font-size: 14px; }
+  .row-actions { display: flex; gap: 6px; align-items: center; }
   .copy-btn.copied { color: var(--green); border-color: rgba(52,211,153,0.5); }
 
   .overlay {
@@ -238,7 +296,15 @@
     <div class="stats" id="stats"></div>
   </header>
 
-  <div class="card">
+  <div class="tabs">
+    <button class="tab-btn active" id="tabSessionsBtn" onclick="switchTab('sessions')">Sesiones</button>
+    <button class="tab-btn" id="tabBranchesBtn" onclick="switchTab('branches')">Ramas</button>
+  </div>
+
+  <div class="card" id="sessionsCard">
+    <div class="searchbar">
+      <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, ruta, rama, modelo…" />
+    </div>
     <div class="toolbar" id="toolbar">
       <label class="select-all">
         <input type="checkbox" id="selectAll" />
@@ -269,8 +335,12 @@
     </div>
     <div id="empty" class="empty" hidden>
       <div class="big">🌙</div>
-      Sin sesiones detectadas todavía.
+      <span class="empty-msg">Sin sesiones detectadas todavía.</span>
     </div>
+  </div>
+
+  <div class="card" id="branchesCard" hidden>
+    <div id="branchesContent"></div>
   </div>
 </div>
 
@@ -278,7 +348,7 @@
   <div class="overlay-box">
     <div class="spinner"></div>
     <div class="overlay-text" id="overlayText">Borrando…</div>
-    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    <div class="progress-track" id="progressTrack"><div class="progress-fill" id="progressFill"></div></div>
   </div>
 </div>
 
@@ -319,6 +389,29 @@ function renderStats(sessions) {
     <div class="stat">sesiones <b>${sessions.length}</b></div>
   `;
 }
+
+function switchTab(tab) {
+  document.getElementById('tabSessionsBtn').classList.toggle('active', tab === 'sessions');
+  document.getElementById('tabBranchesBtn').classList.toggle('active', tab === 'branches');
+  document.getElementById('sessionsCard').hidden = tab !== 'sessions';
+  document.getElementById('branchesCard').hidden = tab !== 'branches';
+  if (tab === 'branches') loadBranches();
+}
+window.switchTab = switchTab;
+
+let searchTerm = '';
+
+function matchesSearch(s, term) {
+  if (!term) return true;
+  const haystack = [s.title, s.cwd, s.gitBranch, s.projectFolder, s.sourceLabel, ...(s.models || [])]
+    .filter(Boolean).join(' ').toLowerCase();
+  return haystack.includes(term);
+}
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  searchTerm = e.target.value.trim().toLowerCase();
+  renderSessionsTable();
+});
 
 const selected = new Set();
 
@@ -361,10 +454,19 @@ window.copyResumeCmd = copyResumeCmd;
 const overlay = document.getElementById('overlay');
 const overlayText = document.getElementById('overlayText');
 const progressFill = document.getElementById('progressFill');
+const progressTrack = document.getElementById('progressTrack');
 
 function showOverlay(total) {
+  progressTrack.hidden = false;
   progressFill.style.width = '0%';
   overlayText.textContent = `Borrando 0/${total}…`;
+  overlay.hidden = false;
+}
+
+// Misma capa que bloquea la pagina, pero sin barra: para una sola operacion larga.
+function showBusy(text) {
+  progressTrack.hidden = true;
+  overlayText.textContent = text;
   overlay.hidden = false;
 }
 
@@ -378,15 +480,16 @@ function hideOverlay() {
   overlay.hidden = true;
 }
 
-function updateToolbar(sessions) {
-  const ids = sessions.map((s) => s.id);
+function updateToolbar(allSessions, visible) {
+  const allIds = allSessions.map((s) => s.id);
   for (const id of [...selected]) {
-    if (!ids.includes(id)) selected.delete(id);
+    if (!allIds.includes(id)) selected.delete(id);
   }
   document.getElementById('selCount').textContent = `${selected.size} seleccionadas`;
   document.getElementById('bulkDeleteBtn').disabled = selected.size === 0;
+  const visIds = visible.map((s) => s.id);
   const selectAll = document.getElementById('selectAll');
-  selectAll.checked = ids.length > 0 && ids.every((id) => selected.has(id));
+  selectAll.checked = visIds.length > 0 && visIds.every((id) => selected.has(id));
   selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
 }
 
@@ -395,13 +498,14 @@ document.getElementById('rows').addEventListener('change', (e) => {
   const id = e.target.dataset.id;
   if (e.target.checked) selected.add(id);
   else selected.delete(id);
-  updateToolbar(lastSessions);
+  renderSessionsTable();
 });
 
 document.getElementById('selectAll').addEventListener('change', (e) => {
-  if (e.target.checked) lastSessions.forEach((s) => selected.add(s.id));
-  else selected.clear();
-  refresh();
+  const visible = lastSessions.filter((s) => matchesSearch(s, searchTerm));
+  if (e.target.checked) visible.forEach((s) => selected.add(s.id));
+  else visible.forEach((s) => selected.delete(s.id));
+  renderSessionsTable();
 });
 
 document.getElementById('bulkDeleteBtn').addEventListener('click', async () => {
@@ -425,24 +529,18 @@ document.getElementById('bulkDeleteBtn').addEventListener('click', async () => {
 
 let lastSessions = [];
 
-async function refresh() {
-  let sessions;
-  try {
-    const res = await fetch('/api/sessions');
-    sessions = await res.json();
-  } catch {
-    return;
-  }
-  lastSessions = sessions;
-
+function renderSessionsTable() {
+  const sessions = lastSessions.filter((s) => matchesSearch(s, searchTerm));
   const rows = document.getElementById('rows');
   const empty = document.getElementById('empty');
-  renderStats(sessions);
-  updateToolbar(sessions);
+  updateToolbar(lastSessions, sessions);
 
   if (sessions.length === 0) {
     rows.innerHTML = '';
     empty.hidden = false;
+    empty.querySelector('.empty-msg').textContent = lastSessions.length === 0
+      ? 'Sin sesiones detectadas todavía.'
+      : 'Ninguna sesión coincide con la búsqueda.';
     return;
   }
   empty.hidden = true;
@@ -474,6 +572,310 @@ async function refresh() {
     </tr>
   `).join('');
 }
+
+async function refresh() {
+  let sessions;
+  try {
+    const res = await fetch('/api/sessions');
+    sessions = await res.json();
+  } catch {
+    return;
+  }
+  lastSessions = sessions;
+  renderStats(sessions);
+  renderSessionsTable();
+}
+
+function formatDirtyFiles(files) {
+  const shown = files.slice(0, 10).join('\n');
+  const rest = files.length > 10 ? `\n… y ${files.length - 10} más` : '';
+  return shown + rest;
+}
+
+async function postRepoAction(repoLabel, action, payload) {
+  const res = await fetch(`/api/repo/${encodeURIComponent(repoLabel)}/${action}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: data.error || String(res.status) };
+  return data;
+}
+
+function requestDeleteBranch(repoLabel, branch, force) {
+  return postRepoAction(repoLabel, 'delete-branch', { branch, force });
+}
+
+function formatBytes(bytes) {
+  if (bytes >= 1e9) return (bytes / 1e9).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' GB';
+  if (bytes >= 1e6) return Math.round(bytes / 1e6) + ' MB';
+  return Math.max(1, Math.round(bytes / 1e3)) + ' KB';
+}
+
+async function removeWorktreeAction(repoLabel, branch, folder) {
+  const size = sizesByRepo?.[repoLabel]?.[branch];
+  const sizeText = size ? ` (${formatBytes(size)})` : '';
+  if (!confirm(`¿Eliminar el worktree${sizeText} y la rama "${branch}"?\n\nSe borra la carpeta:\n${folder}\n\nNo se puede deshacer.`)) return;
+
+  // si no hay nada que confirmar, esta primera llamada ya borra
+  showBusy('Eliminando worktree y rama…');
+  try {
+    let result = await postRepoAction(repoLabel, 'remove-worktree', { branch, force: false });
+    if (!result.ok && result.needsConfirm) {
+      hideOverlay();
+      const warnings = [];
+      if (result.dirtyFiles.length > 0) {
+        warnings.push(`El worktree tiene ${result.dirtyFiles.length} fichero(s) sin commitear que se perderán:\n\n${formatDirtyFiles(result.dirtyFiles)}`);
+      }
+      if (result.notMerged) {
+        warnings.push(`La rama "${branch}" no está fusionada: podrías perder commits que no existen en ningún otro sitio.`);
+      }
+      if (!confirm(`${warnings.join('\n\n')}\n\n¿Seguro que quieres eliminarlo todo igualmente?`)) return;
+      showBusy('Eliminando worktree y rama…');
+      result = await postRepoAction(repoLabel, 'remove-worktree', { branch, force: true });
+    }
+    hideOverlay();
+    if (!result.ok) {
+      alert('No se pudo eliminar: ' + (result.error || 'error desconocido'));
+    }
+    await loadBranches({ refreshPrs: false });
+  } catch (err) {
+    hideOverlay();
+    alert('No se pudo eliminar: ' + err.message);
+  }
+}
+
+async function deleteBranchAction(repoLabel, branch, btn) {
+  if (!confirm(`¿Eliminar la rama "${branch}" de "${repoLabel}" en local? Esto no se puede deshacer.`)) return;
+  btn.disabled = true;
+  try {
+    const result = await requestDeleteBranch(repoLabel, branch, false);
+    if (!result.ok && result.notMerged) {
+      const sure = confirm(
+        `"${branch}" no está fusionada (git no la detecta como mergeada).\n\n` +
+        `Si la borras podrías perder commits que no existen en ningún otro sitio. ¿Seguro que quieres borrarla igualmente?`
+      );
+      if (!sure) { btn.disabled = false; return; }
+      const forced = await requestDeleteBranch(repoLabel, branch, true);
+      if (!forced.ok) {
+        alert('No se pudo borrar la rama: ' + (forced.error || 'error desconocido'));
+        btn.disabled = false;
+        return;
+      }
+    } else if (!result.ok) {
+      alert('No se pudo borrar la rama: ' + (result.error || 'error desconocido'));
+      btn.disabled = false;
+      return;
+    }
+    await loadBranches({ refreshPrs: false });
+  } catch (err) {
+    alert('No se pudo borrar la rama: ' + err.message);
+    btn.disabled = false;
+  }
+}
+
+const PR_STATES = {
+  OPEN: { label: 'abierta', cls: 'pr-open' },
+  MERGED: { label: 'mergeada', cls: 'pr-merged' },
+  CLOSED: { label: 'cerrada', cls: 'pr-closed' },
+};
+
+function link(url, text) {
+  return `<a class="ext-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(text)}</a>`;
+}
+
+const PENDING_CELL = '<span class="pending">cargando…</span>';
+
+// pr === undefined: las PRs aun no han llegado de GitHub; null: la rama no tiene PR.
+function renderPrCell(pr, failed) {
+  if (pr === undefined) return PENDING_CELL;
+  if (failed) return '<span class="ago" title="No se pudieron leer las PRs de GitHub (¿gh instalado y con sesión?)">no disponible</span>';
+  if (!pr) return '<span class="ago">sin PR</span>';
+  const state = PR_STATES[pr.state] || { label: pr.state.toLowerCase(), cls: 'pr-closed' };
+  return `${link(pr.url, '#' + pr.number)} <span class="${state.cls}">${state.label}</span>`;
+}
+
+function renderIssueCell(pr) {
+  if (pr === undefined) return PENDING_CELL;
+  if (!pr || pr.issueNumbers.length === 0) return '<span class="ago">-</span>';
+  return pr.issueNumbers
+    .map((n) => link(pr.url.replace(/\/pull\/\d+$/, `/issues/${n}`), '#' + n))
+    .join(', ');
+}
+
+function renderWorktreeCell(repoLabel, b) {
+  if (!b.folder) return '<span class="ago">-</span>';
+  if (!b.worktreeRemovable) {
+    const label = (b.worktreeBlockedReason || '').includes('bloqueado') ? 'bloqueado' : 'principal';
+    return `<span class="ago" title="${escapeHtml(b.worktreeBlockedReason || '')}">${label}</span>`;
+  }
+  if (sizesByRepo === null) return '<span class="pending">calculando…</span>';
+  const size = sizesByRepo[repoLabel]?.[b.name];
+  return size ? `<span class="wt-size">${formatBytes(size)}</span>` : '<span class="ago">?</span>';
+}
+
+// Que hace la papelera en cada fila:
+//   - rama con worktree que se puede quitar -> quitar worktree + rama
+//   - rama con worktree que no se puede quitar (principal, bloqueado) -> deshabilitada
+//   - rama sin worktree -> borrar solo la rama (salvo la activa o la por defecto)
+function deleteButton(repoLabel, b) {
+  const data = `data-repo="${escapeHtml(repoLabel)}" data-branch="${escapeHtml(b.name)}"`;
+  if (b.worktreeRemovable) {
+    const size = sizesByRepo?.[repoLabel]?.[b.name];
+    const title = `Eliminar worktree${size ? ` (${formatBytes(size)})` : ''} y rama`;
+    return `<button class="del-btn rmwt-btn" title="${escapeHtml(title)}" ${data} data-folder="${escapeHtml(b.folder)}">🗑</button>`;
+  }
+  const reason = b.isCurrent ? 'No puedes borrar la rama activa'
+    : b.isDefault ? 'No se borra la rama por defecto'
+    : b.folder ? `No se puede quitar su worktree: ${b.worktreeBlockedReason}`
+    : null;
+  return `<button class="del-btn branch-del-btn" title="${escapeHtml(reason || 'Borrar rama')}" ${data} ${reason ? 'disabled' : ''}>🗑</button>`;
+}
+
+function renderBranchRow(repoLabel, b) {
+  const pr = prsByRepo === null ? undefined : (prsByRepo[repoLabel]?.[b.name] ?? null);
+  const prsFailed = prsFailedRepos.has(repoLabel);
+  return `
+    <tr>
+      <td>
+        ${escapeHtml(b.name)}
+        ${b.isCurrent ? '<span class="badge-current"> · actual</span>' : ''}
+        ${b.isDefault ? '<span class="chip" style="margin-left:6px;">default</span>' : ''}
+      </td>
+      <td class="date">${formatAbsolute(b.broughtAtMs)}</td>
+      <td>${renderWorktreeCell(repoLabel, b)}</td>
+      <td>${renderPrCell(pr, prsFailed)}</td>
+      <td>${renderIssueCell(pr)}</td>
+      <td class="actions-col">
+        <div class="row-actions">
+          <button class="copy-btn folder-btn" title="${escapeHtml(b.folder ? 'Abrir en el explorador: ' + b.folder : 'No está abierta en ninguna carpeta (no tiene worktree)')}" data-repo="${escapeHtml(repoLabel)}" data-branch="${escapeHtml(b.name)}" ${b.folder ? '' : 'disabled'}>📂</button>
+          ${deleteButton(repoLabel, b)}
+        </div>
+      </td>
+    </tr>`;
+}
+
+function renderRepoGroup(repo) {
+  if (repo.error) {
+    return `
+      <div class="repo-group">
+        <div class="repo-title">${escapeHtml(repo.repoLabel)} <span class="err">· error: ${escapeHtml(repo.error)}</span></div>
+      </div>`;
+  }
+  // la rama por defecto siempre arriba, luego la activa, luego de mas reciente a mas antigua
+  const rank = (b) => (b.isDefault ? 0 : b.isCurrent ? 1 : 2);
+  const sorted = [...repo.branches].sort((a, b) => rank(a) - rank(b) || (b.broughtAtMs || 0) - (a.broughtAtMs || 0));
+  return `
+    <div class="repo-group">
+      <div class="repo-title">${escapeHtml(repo.repoLabel)} <span>${repo.branches.length} rama(s)</span></div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Rama</th>
+              <th>Traída</th>
+              <th>Worktree</th>
+              <th>PR</th>
+              <th>Issue</th>
+              <th class="actions-col"></th>
+            </tr>
+          </thead>
+          <tbody>${sorted.map((b) => renderBranchRow(repo.repoLabel, b)).join('')}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+let branchRepos = null;
+let prsByRepo = null;
+let prsFailedRepos = new Set();
+let prsRequestId = 0;
+let sizesByRepo = null;
+let sizesRequestId = 0;
+
+async function loadWorktreeSizes() {
+  const requestId = ++sizesRequestId;
+  let data = [];
+  try {
+    const res = await fetch('/api/worktree-sizes');
+    if (res.ok) data = await res.json();
+  } catch {
+    // sin tamanos: las celdas muestran "?"
+  }
+  if (requestId !== sizesRequestId) return;
+  sizesByRepo = Object.fromEntries(data.map((r) => [r.repoLabel, r.sizes]));
+  renderBranches();
+}
+
+function renderBranches() {
+  if (!branchRepos) return;
+  const content = document.getElementById('branchesContent');
+  if (branchRepos.length === 0) {
+    content.innerHTML = '<div class="empty"><div class="big">🌿</div>No hay repos configurados. Añade "repos" en config.json.</div>';
+    return;
+  }
+  content.innerHTML = branchRepos.map((repo) => renderRepoGroup(repo)).join('');
+}
+
+async function loadBranchPrs() {
+  const requestId = ++prsRequestId;
+  let data;
+  try {
+    const res = await fetch('/api/branch-prs');
+    if (!res.ok) throw new Error(String(res.status));
+    data = await res.json();
+  } catch {
+    if (requestId !== prsRequestId) return;
+    prsByRepo = {};
+    prsFailedRepos = new Set((branchRepos || []).map((r) => r.repoLabel));
+    renderBranches();
+    return;
+  }
+  // si mientras tanto se lanzo otra carga, esta respuesta ya esta obsoleta
+  if (requestId !== prsRequestId) return;
+  prsByRepo = Object.fromEntries(data.map((r) => [r.repoLabel, r.prs]));
+  prsFailedRepos = new Set(data.filter((r) => r.error).map((r) => r.repoLabel));
+  renderBranches();
+}
+
+// Las ramas (git local) se pintan al momento; las PRs (GitHub) y los tamanos de los worktrees
+// (du) tardan mas y rellenan sus columnas cuando llegan. Tras borrar una rama no se vuelven a
+// pedir: lo que ya se tiene sigue valiendo para las ramas que quedan.
+async function loadBranches({ refreshPrs = true } = {}) {
+  const content = document.getElementById('branchesContent');
+  if (refreshPrs) {
+    loadBranchPrs();
+    loadWorktreeSizes();
+  }
+  if (!branchRepos) content.innerHTML = '<div class="empty"><div class="big">⏳</div>Cargando ramas…</div>';
+  try {
+    const res = await fetch('/api/branches');
+    branchRepos = await res.json();
+  } catch (err) {
+    content.innerHTML = `<div class="empty">No se pudieron cargar las ramas: ${escapeHtml(err.message)}</div>`;
+    return;
+  }
+  renderBranches();
+}
+
+async function openBranchFolder(repoLabel, branch) {
+  try {
+    const result = await postRepoAction(repoLabel, 'open-branch-folder', { branch });
+    if (!result.ok) alert('No se pudo abrir la carpeta: ' + (result.error || 'error desconocido'));
+  } catch (err) {
+    alert('No se pudo abrir la carpeta: ' + err.message);
+  }
+}
+
+document.getElementById('branchesContent').addEventListener('click', (e) => {
+  const btn = e.target.closest('.branch-del-btn, .rmwt-btn, .folder-btn');
+  if (!btn || btn.disabled) return;
+  const { repo, branch } = btn.dataset;
+  if (btn.classList.contains('folder-btn')) openBranchFolder(repo, branch);
+  else if (btn.classList.contains('rmwt-btn')) removeWorktreeAction(repo, branch, btn.dataset.folder);
+  else deleteBranchAction(repo, branch, btn);
+});
 
 refresh();
 setInterval(refresh, 2000);

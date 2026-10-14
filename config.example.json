@@ -3,6 +3,9 @@
     { "label": "windows", "path": "C:\\Users\\<TU_USUARIO>\\.claude\\projects" },
     { "label": "wsl-ubuntu", "path": "\\\\wsl.localhost\\<DISTRO>\\home\\<TU_USUARIO>\\.claude\\projects" }
   ],
+  "repos": [
+    { "label": "mi-repo", "path": "\\\\wsl.localhost\\<DISTRO>\\home\\<TU_USUARIO>\\proyectos\\mi-repo" }
+  ],
   "port": 7878,
   "activeThresholdSeconds": 14400,
   "prices": {
