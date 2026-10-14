@@ -55,8 +55,8 @@
   #branchesContent, #repoContent { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
   header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
-  .brand .logo { font-size: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand .logo { width: 38px; height: 38px; flex: none; filter: drop-shadow(0 4px 14px rgba(217,119,87,0.35)); }
   h1 { font-size: 18px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
   .subtitle { color: var(--muted); font-size: 13px; }
 
@@ -187,20 +187,75 @@
   .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
   .empty .big { font-size: 28px; margin-bottom: 10px; }
 
-  .tabs { display: flex; gap: 6px; margin-bottom: 16px; }
-  .tab-btn {
-    background: var(--panel);
+  /* Pestañas: una barra tipo "segmented control" con una pastilla de degradado (azul ->
+     violeta -> turquesa, los tonos del fondo) que se desliza hasta la pestaña activa. */
+  .tabs {
+    position: relative;
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 2px;
+    padding: 4px;
+    margin-bottom: 16px;
+    background: rgba(18,21,28,0.78);
     border: 1px solid var(--border);
+    border-radius: 13px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 12px 32px -18px rgba(0,0,0,0.8);
+  }
+  .tab-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 0;
+    width: 0;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #5b7cfa 0%, #8b5cf6 55%, #2dd4bf 125%);
+    box-shadow: 0 6px 22px -6px rgba(110,110,250,0.8), inset 0 1px 0 rgba(255,255,255,0.28);
+    transition: left 0.3s cubic-bezier(0.4, 0.1, 0.2, 1), width 0.3s cubic-bezier(0.4, 0.1, 0.2, 1);
+  }
+  .tab-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: 0;
     color: var(--muted);
-    padding: 8px 16px;
-    border-radius: 10px;
+    padding: 7px 16px;
+    border-radius: 9px;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.12s ease;
+    transition: color 0.2s ease;
   }
   .tab-btn:hover { color: var(--text); }
-  .tab-btn.active { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
+  .tab-btn.active { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
+  .tab-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+
+  /* Carga: anillo con degradado girando + punto que late, centrado en la tarjeta */
+  .loading-state { height: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--muted); font-size: 13px; }
+  .loader { position: relative; width: 46px; height: 46px; }
+  .loader::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(91,124,250,0) 0deg, #5b7cfa 140deg, #8b5cf6 250deg, #2dd4bf 360deg);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
+    filter: drop-shadow(0 0 8px rgba(91,124,250,0.55));
+    animation: spin 0.9s linear infinite;
+  }
+  .loader::after {
+    content: '';
+    position: absolute;
+    inset: 15px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(45,212,191,0.95), rgba(45,212,191,0) 70%);
+    animation: pulse-dot 1.2s ease-in-out infinite;
+  }
+  @keyframes pulse-dot { 50% { transform: scale(0.55); opacity: 0.45; } }
 
   .searchbar { padding: 10px 14px; border-bottom: 1px solid var(--border); }
   .search-input {
@@ -319,7 +374,11 @@
   .gh-card-top { display: flex; align-items: center; gap: 7px; font-size: 11.5px; }
   .gh-card-title { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
   .gh-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
-  .gh-kind { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  .gh-kind { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+  .gh-kind.kind-pr { color: #60a5fa; border-color: rgba(96,165,250,0.6); }
+  .gh-kind.kind-task { color: #fbbf24; border-color: rgba(251,191,36,0.6); }
+  .gh-kind.kind-usecase { color: #c084fc; border-color: rgba(192,132,252,0.6); }
+  .gh-kind.kind-concern { color: #fb923c; border-color: rgba(251,146,60,0.6); }
   .gh-num { color: var(--muted); font-variant-numeric: tabular-nums; }
   .gh-pill { font-size: 11px; font-weight: 600; white-space: nowrap; }
   .gh-pill.red { color: var(--red); }
@@ -525,16 +584,24 @@
 <div class="wrap">
   <header>
     <div class="brand">
-      <span class="logo">🦉</span>
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="15" fill="#0e1032" stroke="rgba(255,255,255,0.12)" />
+        <g stroke="#d97757" stroke-linecap="round">
+          <path stroke-width="7" d="M32 11v42M11 32h42" />
+          <path stroke-width="6" d="M18 18l28 28M46 18L18 46" />
+        </g>
+        <circle cx="32" cy="32" r="5" fill="#f2a68b" />
+      </svg>
       <div>
         <h1>klawMo</h1>
-        <div class="subtitle">sesiones de Claude Code, en vivo</div>
+        <div class="subtitle">Monitorización de trabajo de Claude</div>
       </div>
     </div>
     <div class="stats" id="stats"></div>
   </header>
 
   <div class="tabs">
+    <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
     <button class="tab-btn active" id="tabSessionsBtn" onclick="switchTab('sessions')">Sesiones</button>
     <button class="tab-btn" id="tabBranchesBtn" onclick="switchTab('branches')">Ramas</button>
     <button class="tab-btn" id="tabRepoBtn" onclick="switchTab('repo')">Repo <span class="tab-badge" id="repoBadge" hidden></span></button>
@@ -653,10 +720,35 @@ function renderStats(sessions) {
   `;
 }
 
+// Coloca la pastilla de degradado bajo la pestaña activa (se anima por CSS). Se recalcula
+// tambien al cambiar el ancho de una pestaña, p. ej. cuando aparece el contador de Repo.
+function moveTabIndicator({ animate = true } = {}) {
+  const active = document.querySelector('.tab-btn.active');
+  const indicator = document.getElementById('tabIndicator');
+  if (!active) return;
+  if (!animate) indicator.style.transition = 'none';
+  indicator.style.left = `${active.offsetLeft}px`;
+  indicator.style.width = `${active.offsetWidth}px`;
+  if (!animate) {
+    void indicator.offsetWidth; // aplica la posicion sin transicion antes de restaurarla
+    indicator.style.transition = '';
+  }
+}
+window.addEventListener('resize', () => moveTabIndicator({ animate: false }));
+window.addEventListener('load', () => moveTabIndicator({ animate: false }));
+
+// Anillo de carga centrado en la tarjeta (Ramas, Repo)
+function loadingHtml(text) {
+  return `<div class="loading-state"><div class="loader" role="status" aria-label="${escapeHtml(text)}"></div><div>${escapeHtml(text)}</div></div>`;
+}
+
 function switchTab(tab) {
   document.getElementById('tabSessionsBtn').classList.toggle('active', tab === 'sessions');
   document.getElementById('tabBranchesBtn').classList.toggle('active', tab === 'branches');
   document.getElementById('tabRepoBtn').classList.toggle('active', tab === 'repo');
+  moveTabIndicator();
+  // "recientes" y "sesiones" solo tienen sentido en la pestaña de sesiones
+  document.getElementById('stats').hidden = tab !== 'sessions';
   document.getElementById('sessionsCard').hidden = tab !== 'sessions';
   document.getElementById('branchesCard').hidden = tab !== 'branches';
   document.getElementById('repoCard').hidden = tab !== 'repo';
@@ -1230,7 +1322,7 @@ async function loadBranches({ refreshPrs = true } = {}) {
     loadBranchPrs();
     loadWorktreeSizes();
   }
-  if (!branchRepos) content.innerHTML = '<div class="empty"><div class="big">⏳</div>Cargando ramas…</div>';
+  if (!branchRepos) content.innerHTML = loadingHtml('Cargando ramas…');
   try {
     const res = await fetch('/api/branches');
     branchRepos = await res.json();
@@ -1262,7 +1354,9 @@ document.getElementById('branchesContent').addEventListener('click', (e) => {
 
 // ---------- Pestaña Repo: lo que tengo pendiente en GitHub ----------
 
-const GH_REFRESH_MS = 2 * 60 * 1000;
+// Cada 30 s es barato: el servidor solo hace una consulta ligera (1 punto de la API) y
+// recarga todo unicamente si algo ha cambiado o han pasado 5 min.
+const GH_REFRESH_MS = 30 * 1000;
 
 let githubData = null;
 let githubLoading = false;
@@ -1345,6 +1439,16 @@ function cardPills(item) {
   return pills.join('');
 }
 
+// Etiqueta de tipo: PR (azul) o el tipo de issue de GitHub (Issue Types): Task en amarillo,
+// Use Case en morado, Concern en naranja; cualquier otro tipo sale en gris con su nombre, y una
+// issue sin tipo como "ISSUE".
+function kindTag(item) {
+  if (item.kind === 'pr') return '<span class="gh-kind kind-pr">PR</span>';
+  const name = item.issueType || 'Issue';
+  const slug = name.toLowerCase().replace(/[^a-z]/g, '');
+  return `<span class="gh-kind kind-${slug}" title="Tipo de issue: ${escapeHtml(name)}">${escapeHtml(name.toUpperCase())}</span>`;
+}
+
 function renderCard(key, item) {
   const n = unseen.get(key);
   const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
@@ -1352,7 +1456,7 @@ function renderCard(key, item) {
     <div class="gh-card${color}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
       ${n ? `<span class="gh-notif" title="${n} novedad(es) desde la última vez que la abriste">${n > 9 ? '9+' : n}</span>` : ''}
       <div class="gh-card-top">
-        <span class="gh-kind">${item.kind === 'pr' ? 'PR' : 'ISSUE'}</span>
+        ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
         <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
@@ -1381,7 +1485,7 @@ function renderGithub() {
   renderGithubStatus();
   const content = document.getElementById('repoContent');
   if (!githubData) {
-    content.innerHTML = '<div class="empty"><div class="big">⏳</div>Cargando lo pendiente en GitHub…</div>';
+    content.innerHTML = loadingHtml('Cargando lo pendiente en GitHub…');
     return;
   }
   if (githubData.length === 0) {
@@ -1395,13 +1499,12 @@ function renderGithub() {
     <div class="gh-board${showRepoName ? '' : ' single'}">${GH_COLUMNS.map((col) => renderColumn(repo, col)).join('')}</div>`).join('');
 }
 
+// Sin "actualizado hace…": solo se dice algo si la ultima actualizacion fallo.
 function renderGithubStatus() {
   const status = document.getElementById('ghStatus');
-  const next = githubLoadedAt ? Math.max(0, Math.ceil((githubLoadedAt + GH_REFRESH_MS - Date.now()) / 60000)) : null;
-  if (githubLoading) status.textContent = 'actualizando…';
-  else if (githubRefreshError && githubLoadedAt) status.innerHTML = `<span style="color: var(--red)" title="${escapeHtml(githubRefreshError)}">no se pudo actualizar</span> · mostrando lo de hace ${formatAgo(githubLoadedAt)}`;
-  else if (githubLoadedAt) status.textContent = `actualizado hace ${formatAgo(githubLoadedAt)} · se actualiza solo cada 2 min${next !== null ? ` (próxima en ~${next} min)` : ''}`;
-  else status.textContent = '';
+  status.innerHTML = githubRefreshError && githubLoadedAt
+    ? `<span style="color: var(--red)" title="${escapeHtml(githubRefreshError)}">⚠ no se pudo actualizar; mostrando lo de hace ${formatAgo(githubLoadedAt)}</span>`
+    : '';
   document.getElementById('ghRefreshBtn').disabled = githubLoading;
 }
 
@@ -1414,6 +1517,7 @@ function updateRepoBadge() {
   badge.textContent = count > 99 ? '99+' : count;
   badge.title = `${count} novedad(es) sin ver`;
   document.title = count ? `(${count}) klawMo` : 'klawMo';
+  moveTabIndicator(); // el contador cambia el ancho de la pestaña Repo
 }
 
 // ---- Novedades entre dos actualizaciones ----
@@ -1460,8 +1564,11 @@ function diffGithub(prev, next) {
       }
       return map;
     };
+    // de "Me piden review" solo interesa cuando llegan (aviso de arriba), no su actividad
+    const requested = new Set(repo.reviewRequested.items.map((i) => i.number));
     const oldActivity = activityOf(before);
     for (const [k, item] of activityOf(repo)) {
+      if (requested.has(item.number)) continue;
       const old = oldActivity.get(k);
       const author = item.activity.lastAuthor;
       if (!old || item.activity.count <= old.activity.count) continue;
@@ -1577,13 +1684,13 @@ function announce(events) {
 
 // ---- Carga y actualizacion automatica ----
 
-async function loadGithub() {
+async function loadGithub({ force = false } = {}) {
   if (githubLoading) return;
   githubLoading = true;
   renderGithubStatus();
   if (!githubData) renderGithub();
   try {
-    const res = await fetch('/api/github');
+    const res = await fetch(force ? '/api/github?force=1' : '/api/github');
     if (!res.ok) throw new Error(String(res.status));
     const next = await res.json();
     // la primera carga solo sirve de referencia: no se avisa de lo que ya habia
@@ -1732,7 +1839,7 @@ function openModal(key, { refresh = false } = {}) {
   markSeen(key);
 
   document.getElementById('ghModalTitle').innerHTML =
-    `<span class="gh-kind">${item.kind === 'pr' ? 'PR' : 'ISSUE'}</span> ${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
+    `${kindTag(item)} ${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
   document.getElementById('ghModalLink').href = item.url;
   scroller.innerHTML = renderMeta(item) + renderBody(item) + renderConversation(item);
 
@@ -1774,16 +1881,16 @@ repoContent.addEventListener('keydown', (e) => {
   e.preventDefault();
   openModal(card.dataset.key);
 });
-document.getElementById('ghRefreshBtn').addEventListener('click', loadGithub);
+document.getElementById('ghRefreshBtn').addEventListener('click', () => loadGithub({ force: true }));
 document.getElementById('ghNotifyBtn').addEventListener('click', toggleNotify);
 
 renderNotifyBtn();
 updateRepoBadge();
-// Se carga al abrir la pagina (para el contador de la pestaña) y luego cada 2 min, este
+moveTabIndicator({ animate: false });
+// Se carga al abrir la pagina (para el contador de la pestaña) y luego cada 30 s, este
 // donde este el usuario: si no, no se podria avisar de novedades.
 loadGithub();
-setInterval(loadGithub, GH_REFRESH_MS);
-setInterval(renderGithubStatus, 30 * 1000);
+setInterval(() => loadGithub(), GH_REFRESH_MS);
 
 refresh();
 setInterval(refresh, 2000);

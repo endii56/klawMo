@@ -94,7 +94,8 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/github' && req.method === 'GET') {
     try {
-      sendJson(res, 200, await getGithubOverview(config));
+      // ?force=1 (boton Actualizar) se salta la cache y lo recarga todo
+      sendJson(res, 200, await getGithubOverview(config, { force: url.searchParams.get('force') === '1' }));
     } catch (err) {
       sendJson(res, 500, { error: err.message });
     }

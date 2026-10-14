@@ -73,6 +73,11 @@ cuatro columnas:
   vuelven a pedir review, salen solo en la primera columna.
 - **📌 Asignado a mí**: issues y PRs asignadas, sin repetir tus propias PRs.
 
+La etiqueta de tipo de cada tarjeta es **PR** (azul) o el *tipo de issue* de
+GitHub (Issue Types): **TASK** en amarillo, **USE CASE** en morado, **CONCERN**
+en naranja; otros tipos salen en gris con su nombre, y una issue sin tipo como
+ISSUE.
+
 Las de dependabot no salen. Cada tarjeta es mínima (tipo y número, título,
 autor, estado, tu última review, checks, comentarios, hilos sin resolver).
 Las PRs se colorean según sus reviews (de personas: no cuentan bots como
@@ -89,13 +94,20 @@ GraphQL en una sola llamada por repo. Mientras está abierta la página de detr�
 no se mueve, aunque llegues al final del scroll. Se cierra con ✕, Esc o clic
 fuera. **↗** abre la PR/issue en GitHub.
 
-**Actualización automática y avisos**: se recarga sola cada 2 minutos (también
-con la pestaña en segundo plano) y compara con la foto anterior. Avisa de:
+**Actualización automática y avisos**: se comprueba cada 30 segundos (también
+con la pestaña en segundo plano). Para que eso sea barato, el servidor primero
+hace **una** consulta ligera a GitHub (1 punto de la API, ~2 s) con el número y
+la fecha de actualización de todo lo que te implica; solo si algo ha cambiado,
+o la última carga completa tiene más de 5 minutos (el estado de los checks no
+cambia la fecha de la PR), rehace la carga completa (~8 llamadas, ~7 s). El
+botón ↻ Actualizar fuerza la carga completa. Luego compara con la foto
+anterior. Avisa de:
 PR nueva para revisar, algo nuevo asignado, tu PR aprobada o con cambios
 pedidos, y comentarios/reviews nuevos **de otra persona** en cualquier cosa en
 la que participas (`involves:@me`: autor, asignado, mencionado o has
 comentado), aunque no esté en las columnas. No avisa de tus propios
-comentarios ni de bots (copilot, dependabot, github-actions).
+comentarios ni de bots (copilot, dependabot, github-actions). De las PRs de
+**Me piden review** solo avisa cuando llegan, no de sus comentarios.
 
 Cada novedad pone un **círculo rojo con el número** en la esquina de su
 tarjeta, y el total sale en la pestaña Repo y en el título del navegador. Al
