@@ -747,8 +747,11 @@ function switchTab(tab) {
   document.getElementById('tabBranchesBtn').classList.toggle('active', tab === 'branches');
   document.getElementById('tabRepoBtn').classList.toggle('active', tab === 'repo');
   moveTabIndicator();
-  // "recientes" y "sesiones" solo tienen sentido en la pestaña de sesiones
-  document.getElementById('stats').hidden = tab !== 'sessions';
+  // "recientes" y "sesiones" solo tienen sentido en la pestaña de sesiones. Se ocultan con
+  // visibility (no display): siguen ocupando su sitio y la cabecera no cambia de alto.
+  const stats = document.getElementById('stats');
+  stats.style.visibility = tab === 'sessions' ? '' : 'hidden';
+  stats.setAttribute('aria-hidden', String(tab !== 'sessions'));
   document.getElementById('sessionsCard').hidden = tab !== 'sessions';
   document.getElementById('branchesCard').hidden = tab !== 'branches';
   document.getElementById('repoCard').hidden = tab !== 'repo';
