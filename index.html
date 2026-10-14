@@ -210,6 +210,17 @@
     align-items: center;
     gap: 10px;
   }
+  .repo-bulk {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 500;
+    font-size: 12.5px;
+  }
+  .repo-title { flex-wrap: wrap; }
   .repo-title .err { color: var(--red); text-transform: none; font-weight: 500; letter-spacing: normal; }
   .badge-current { color: var(--accent); font-weight: 600; font-size: 10.5px; text-transform: uppercase; }
   .pending { color: var(--muted); font-size: 11.5px; animation: pulse 1.2s ease-in-out infinite; }
@@ -594,7 +605,7 @@ async function refresh() {
   renderSessionsTable();
 }
 
-function formatDirtyFiles(files) {
+function formatList(files) {
   const shown = files.slice(0, 10).join('\n');
   const rest = files.length > 10 ? `\n… y ${files.length - 10} más` : '';
   return shown + rest;
@@ -634,7 +645,7 @@ async function removeWorktreeAction(repoLabel, branch, folder) {
       hideOverlay();
       const warnings = [];
       if (result.dirtyFiles.length > 0) {
-        warnings.push(`El worktree tiene ${result.dirtyFiles.length} fichero(s) sin commitear que se perderán:\n\n${formatDirtyFiles(result.dirtyFiles)}`);
+        warnings.push(`El worktree tiene ${result.dirtyFiles.length} fichero(s) sin commitear que se perderán:\n\n${formatList(result.dirtyFiles)}`);
       }
       if (result.notMerged) {
         warnings.push(`La rama "${branch}" no está fusionada: podrías perder commits que no existen en ningún otro sitio.`);
@@ -741,11 +752,28 @@ function deleteButton(repoLabel, b) {
   return `<button class="del-btn branch-del-btn" title="${escapeHtml(reason || 'Borrar rama')}" ${data} ${reason ? 'disabled' : ''}>🗑</button>`;
 }
 
+// Seleccion para borrado en lote, por repo. Solo entran ramas sin worktree (las que de
+// verdad sobran y se borran con un simple "git branch -d") y nunca la activa ni la por defecto.
+const selectedBranches = new Map();
+
+function selectionFor(repoLabel) {
+  if (!selectedBranches.has(repoLabel)) selectedBranches.set(repoLabel, new Set());
+  return selectedBranches.get(repoLabel);
+}
+
+function isBulkDeletable(b) {
+  return !b.folder && !b.isCurrent && !b.isDefault;
+}
+
 function renderBranchRow(repoLabel, b) {
   const pr = prsByRepo === null ? undefined : (prsByRepo[repoLabel]?.[b.name] ?? null);
   const prsFailed = prsFailedRepos.has(repoLabel);
+  const check = isBulkDeletable(b)
+    ? `<input type="checkbox" class="row-check branch-check" data-repo="${escapeHtml(repoLabel)}" data-branch="${escapeHtml(b.name)}" ${selectionFor(repoLabel).has(b.name) ? 'checked' : ''} />`
+    : '';
   return `
     <tr>
+      <td>${check}</td>
       <td>
         ${escapeHtml(b.name)}
         ${b.isCurrent ? '<span class="badge-current"> · actual</span>' : ''}
@@ -774,13 +802,29 @@ function renderRepoGroup(repo) {
   // la rama por defecto siempre arriba, luego la activa, luego de mas reciente a mas antigua
   const rank = (b) => (b.isDefault ? 0 : b.isCurrent ? 1 : 2);
   const sorted = [...repo.branches].sort((a, b) => rank(a) - rank(b) || (b.broughtAtMs || 0) - (a.broughtAtMs || 0));
+
+  // se descartan de la seleccion las ramas que ya no existen o han dejado de ser borrables
+  const eligible = new Set(repo.branches.filter(isBulkDeletable).map((b) => b.name));
+  const sel = selectionFor(repo.repoLabel);
+  for (const name of [...sel]) if (!eligible.has(name)) sel.delete(name);
+
+  const data = `data-repo="${escapeHtml(repo.repoLabel)}"`;
+  const bulk = eligible.size === 0 ? '' : `
+    <div class="repo-bulk">
+      <label class="select-all">
+        <input type="checkbox" class="branch-check-all" ${data} />
+        todas las sin worktree (${eligible.size})
+      </label>
+      <button class="bulk-del-btn bulk-branch-del-btn" ${data} disabled>🗑 Borrar seleccionadas (<span class="bulk-count">0</span>)</button>
+    </div>`;
   return `
     <div class="repo-group">
-      <div class="repo-title">${escapeHtml(repo.repoLabel)} <span>${repo.branches.length} rama(s)</span></div>
+      <div class="repo-title">${escapeHtml(repo.repoLabel)} <span>${repo.branches.length} rama(s)</span>${bulk}</div>
       <div class="table-scroll">
         <table>
           <thead>
             <tr>
+              <th></th>
               <th>Rama</th>
               <th>Traída</th>
               <th>Worktree</th>
@@ -824,7 +868,90 @@ function renderBranches() {
     return;
   }
   content.innerHTML = branchRepos.map((repo) => renderRepoGroup(repo)).join('');
+  branchRepos.forEach((repo) => syncBulkControls(repo.repoLabel));
 }
+
+// Actualiza en el sitio (sin repintar la tabla, para no perder el scroll) el checkbox de
+// "todas", el contador y el boton de borrado en lote de un repo.
+function syncBulkControls(repoLabel) {
+  const repo = branchRepos?.find((r) => r.repoLabel === repoLabel);
+  if (!repo) return;
+  const eligibleCount = repo.branches.filter(isBulkDeletable).length;
+  const count = selectionFor(repoLabel).size;
+  const content = document.getElementById('branchesContent');
+  for (const el of content.querySelectorAll('.branch-check-all')) {
+    if (el.dataset.repo !== repoLabel) continue;
+    el.checked = eligibleCount > 0 && count === eligibleCount;
+    el.indeterminate = count > 0 && count < eligibleCount;
+  }
+  for (const el of content.querySelectorAll('.bulk-branch-del-btn')) {
+    if (el.dataset.repo !== repoLabel) continue;
+    el.disabled = count === 0;
+    el.querySelector('.bulk-count').textContent = count;
+  }
+}
+
+// En serie y no en paralelo: git bloquea las refs del repo al escribir y varios "branch -d"
+// a la vez pueden fallar por "cannot lock ref".
+async function runBranchDeletes(repoLabel, names, force, notMerged, failed) {
+  showOverlay(names.length);
+  let done = 0;
+  for (const name of names) {
+    try {
+      const result = await requestDeleteBranch(repoLabel, name, force);
+      if (!result.ok && result.notMerged) notMerged.push(name);
+      else if (!result.ok) failed.push(`${name}: ${result.error || 'error desconocido'}`);
+    } catch (err) {
+      failed.push(`${name}: ${err.message}`);
+    }
+    updateOverlay(++done, names.length);
+  }
+  hideOverlay();
+}
+
+// Primera pasada con "-d" (solo borra las fusionadas). Las no fusionadas se juntan y se
+// piden en UNA segunda confirmacion, en vez de una por rama, antes de forzarlas con "-D".
+async function bulkDeleteBranches(repoLabel) {
+  const names = [...selectionFor(repoLabel)];
+  if (names.length === 0) return;
+  if (!confirm(`¿Borrar ${names.length} rama(s) de "${repoLabel}" en local?\n\n${formatList(names)}\n\nNo se puede deshacer.`)) return;
+
+  const notMerged = [];
+  const failed = [];
+  await runBranchDeletes(repoLabel, names, false, notMerged, failed);
+
+  if (notMerged.length > 0) {
+    const sure = confirm(
+      `${names.length - notMerged.length - failed.length} borrada(s). Estas ${notMerged.length} no están fusionadas y NO se han borrado:\n\n${formatList(notMerged)}\n\n` +
+      'Si las borras podrías perder commits que no existen en ningún otro sitio. ¿Borrarlas igualmente?'
+    );
+    if (sure) await runBranchDeletes(repoLabel, notMerged, true, [], failed);
+  }
+
+  selectionFor(repoLabel).clear();
+  await loadBranches({ refreshPrs: false });
+  if (failed.length > 0) alert(`No se pudieron borrar ${failed.length} rama(s):\n\n${formatList(failed)}`);
+}
+
+document.getElementById('branchesContent').addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.matches('.branch-check')) {
+    const sel = selectionFor(el.dataset.repo);
+    if (el.checked) sel.add(el.dataset.branch);
+    else sel.delete(el.dataset.branch);
+    syncBulkControls(el.dataset.repo);
+  } else if (el.matches('.branch-check-all')) {
+    const repoLabel = el.dataset.repo;
+    const repo = branchRepos.find((r) => r.repoLabel === repoLabel);
+    const sel = selectionFor(repoLabel);
+    sel.clear();
+    if (el.checked) repo.branches.filter(isBulkDeletable).forEach((b) => sel.add(b.name));
+    for (const box of document.querySelectorAll('#branchesContent .branch-check')) {
+      if (box.dataset.repo === repoLabel) box.checked = el.checked;
+    }
+    syncBulkControls(repoLabel);
+  }
+});
 
 async function loadBranchPrs() {
   const requestId = ++prsRequestId;
@@ -877,10 +1004,11 @@ async function openBranchFolder(repoLabel, branch) {
 }
 
 document.getElementById('branchesContent').addEventListener('click', (e) => {
-  const btn = e.target.closest('.branch-del-btn, .rmwt-btn, .folder-btn');
+  const btn = e.target.closest('.branch-del-btn, .rmwt-btn, .folder-btn, .bulk-branch-del-btn');
   if (!btn || btn.disabled) return;
   const { repo, branch } = btn.dataset;
-  if (btn.classList.contains('folder-btn')) openBranchFolder(repo, branch);
+  if (btn.classList.contains('bulk-branch-del-btn')) bulkDeleteBranches(repo);
+  else if (btn.classList.contains('folder-btn')) openBranchFolder(repo, branch);
   else if (btn.classList.contains('rmwt-btn')) removeWorktreeAction(repo, branch, btn.dataset.folder);
   else deleteBranchAction(repo, branch, btn);
 });

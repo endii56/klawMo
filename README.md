@@ -47,6 +47,11 @@ hay base de datos ni proceso intermedio.
   - **Sin worktree**: borra solo la rama con `git branch -d`; si no está
     fusionada, segunda confirmación y `-D`. No se puede borrar la rama activa
     ni la rama por defecto.
+- **Borrado en lote** de ramas sin worktree: checkbox por rama y "todas las
+  sin worktree" en la cabecera de cada repo. Se borran una a una (en paralelo
+  git puede fallar por el bloqueo de refs), con barra de progreso. Primero
+  con `-d`; las que no estén fusionadas se quedan sin borrar y se piden todas
+  juntas en una sola segunda confirmación antes de forzarlas con `-D`.
 - **Abrir carpeta** (📂) abre en el Explorador de Windows el worktree donde
   está abierta la rama (sacado de `git worktree list`; el servidor nunca acepta
   una ruta enviada por el navegador). Las ramas que no están en ningún worktree
