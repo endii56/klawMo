@@ -59,7 +59,7 @@
     box-shadow: 0 20px 60px -30px rgba(0,0,0,0.6);
   }
 
-  .table-scroll { overflow-x: auto; }
+  .table-scroll { overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 220px); }
 
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
   th, td { text-align: left; padding: 12px 14px; white-space: nowrap; }
@@ -94,7 +94,9 @@
   .state-idle { color: var(--gray); }
   .state-label { font-size: 11px; font-weight: 600; }
 
-  .project { display: flex; flex-direction: column; gap: 2px; }
+  .col-session { max-width: 260px; }
+  .project { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 260px; }
+  .project .path, .project .branch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .project .path { font-weight: 560; }
   .project .branch { color: var(--muted); font-size: 11px; }
 
@@ -108,12 +110,6 @@
     font-size: 11px;
   }
 
-  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
-  .cost { font-weight: 600; }
-  .cost.unknown { color: var(--muted); font-weight: 400; }
-  .subcost { color: var(--muted); }
-
-  .action { color: var(--muted); font-size: 12.5px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
   .ago { color: var(--muted); }
 
   .del-btn {
@@ -130,8 +126,100 @@
   }
   .del-btn:hover { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
 
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    background: var(--panel-2);
+    border-bottom: 1px solid var(--border);
+    font-size: 12.5px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .select-all { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .toolbar-right { display: flex; align-items: center; gap: 12px; }
+  .row-check, .select-all input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+  .bulk-del-btn {
+    border: 1px solid rgba(248,113,113,0.3);
+    background: rgba(248,113,113,0.1);
+    color: var(--red);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    transition: all 0.12s ease;
+  }
+  .bulk-del-btn:hover:not(:disabled) { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+  .bulk-del-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
   .empty { padding: 60px 20px; text-align: center; color: var(--muted); }
   .empty .big { font-size: 28px; margin-bottom: 10px; }
+
+  .copy-btn {
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+    font-size: 12px;
+    line-height: 1;
+    transition: all 0.12s ease;
+  }
+  .copy-btn:hover { background: var(--border); color: var(--text); }
+  .copy-btn.copied { color: var(--green); border-color: rgba(52,211,153,0.5); }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5,6,9,0.72);
+    backdrop-filter: blur(2px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    min-width: 260px;
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.7);
+  }
+  .spinner {
+    width: 28px;
+    height: 28px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .overlay-text { font-size: 13px; color: var(--text); }
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    background: var(--panel-2);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.15s ease;
+  }
 
   ::-webkit-scrollbar { height: 8px; width: 8px; }
   ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
@@ -151,19 +239,28 @@
   </header>
 
   <div class="card">
+    <div class="toolbar" id="toolbar">
+      <label class="select-all">
+        <input type="checkbox" id="selectAll" />
+        seleccionar todo
+      </label>
+      <div class="toolbar-right">
+        <span id="selCount">0 seleccionadas</span>
+        <button id="bulkDeleteBtn" class="bulk-del-btn" disabled>🗑 Borrar seleccionadas</button>
+      </div>
+    </div>
     <div class="table-scroll">
       <table>
         <thead>
           <tr>
             <th></th>
+            <th></th>
             <th>Sesión</th>
+            <th></th>
+            <th>Abierta</th>
+            <th>Última actividad</th>
             <th>Fuente</th>
             <th>Modelo</th>
-            <th>Coste</th>
-            <th>Subagentes</th>
-            <th>Tokens</th>
-            <th>Última acción</th>
-            <th>Hace</th>
             <th class="actions-col"></th>
           </tr>
         </thead>
@@ -174,6 +271,14 @@
       <div class="big">🌙</div>
       Sin sesiones detectadas todavía.
     </div>
+  </div>
+</div>
+
+<div id="overlay" class="overlay" hidden>
+  <div class="overlay-box">
+    <div class="spinner"></div>
+    <div class="overlay-text" id="overlayText">Borrando…</div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
   </div>
 </div>
 
@@ -190,22 +295,11 @@ function formatAgo(ms) {
   return Math.floor(h / 24) + 'd';
 }
 
-function formatUsd(value) {
-  return '$' + value.toFixed(2);
-}
-
-function formatCost(session) {
-  if (!session.costByModelKnown) return '<span class="cost unknown">sin precio</span>';
-  return `<span class="cost">${formatUsd(session.totalCostUsd)}</span>`;
-}
-
-function formatCompact(n) {
-  return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
-}
-
-function formatTokens(tokens) {
-  const total = tokens.input + tokens.output + tokens.cacheWrite + tokens.cacheRead;
-  return formatCompact(total);
+function formatAbsolute(ms) {
+  if (!ms) return '-';
+  return new Date(ms).toLocaleString('es-ES', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
+  });
 }
 
 function shortPath(cwd, fallback) {
@@ -221,26 +315,115 @@ function escapeHtml(str) {
 function renderStats(sessions) {
   const active = sessions.filter((s) => s.state === 'active').length;
   document.getElementById('stats').innerHTML = `
-    <div class="stat">🟢 activas <b>${active}</b></div>
+    <div class="stat">🟢 recientes (&lt;4h) <b>${active}</b></div>
     <div class="stat">sesiones <b>${sessions.length}</b></div>
   `;
+}
+
+const selected = new Set();
+
+async function deleteOne(id) {
+  const res = await fetch('/api/session/' + encodeURIComponent(id), { method: 'DELETE' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || String(res.status));
+  }
 }
 
 async function deleteSession(id) {
   if (!confirm('¿Borrar esta sesión? Esto elimina el fichero .jsonl de disco y no se puede deshacer.')) return;
   try {
-    const res = await fetch('/api/session/' + encodeURIComponent(id), { method: 'DELETE' });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      alert('No se pudo borrar: ' + (body.error || res.status));
-      return;
-    }
+    await deleteOne(id);
+    selected.delete(id);
     refresh();
   } catch (err) {
     alert('No se pudo borrar: ' + err.message);
   }
 }
 window.deleteSession = deleteSession;
+
+function copyResumeCmd(id, btn) {
+  const cmd = `claude --resume ${id}`;
+  const onCopied = () => {
+    const original = btn.textContent;
+    btn.textContent = '✅';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1200);
+  };
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(cmd).then(onCopied).catch(() => alert('No se pudo copiar. Comando: ' + cmd));
+  } else {
+    alert('No se pudo copiar. Comando: ' + cmd);
+  }
+}
+window.copyResumeCmd = copyResumeCmd;
+
+const overlay = document.getElementById('overlay');
+const overlayText = document.getElementById('overlayText');
+const progressFill = document.getElementById('progressFill');
+
+function showOverlay(total) {
+  progressFill.style.width = '0%';
+  overlayText.textContent = `Borrando 0/${total}…`;
+  overlay.hidden = false;
+}
+
+function updateOverlay(done, total) {
+  const pct = Math.round((done / total) * 100);
+  progressFill.style.width = pct + '%';
+  overlayText.textContent = `Borrando ${done}/${total}… (${pct}%)`;
+}
+
+function hideOverlay() {
+  overlay.hidden = true;
+}
+
+function updateToolbar(sessions) {
+  const ids = sessions.map((s) => s.id);
+  for (const id of [...selected]) {
+    if (!ids.includes(id)) selected.delete(id);
+  }
+  document.getElementById('selCount').textContent = `${selected.size} seleccionadas`;
+  document.getElementById('bulkDeleteBtn').disabled = selected.size === 0;
+  const selectAll = document.getElementById('selectAll');
+  selectAll.checked = ids.length > 0 && ids.every((id) => selected.has(id));
+  selectAll.indeterminate = selected.size > 0 && !selectAll.checked;
+}
+
+document.getElementById('rows').addEventListener('change', (e) => {
+  if (!e.target.matches('.row-check')) return;
+  const id = e.target.dataset.id;
+  if (e.target.checked) selected.add(id);
+  else selected.delete(id);
+  updateToolbar(lastSessions);
+});
+
+document.getElementById('selectAll').addEventListener('change', (e) => {
+  if (e.target.checked) lastSessions.forEach((s) => selected.add(s.id));
+  else selected.clear();
+  refresh();
+});
+
+document.getElementById('bulkDeleteBtn').addEventListener('click', async () => {
+  const ids = [...selected];
+  if (ids.length === 0) return;
+  if (!confirm(`¿Borrar ${ids.length} sesión(es)? Esto elimina los ficheros .jsonl de disco y no se puede deshacer.`)) return;
+
+  showOverlay(ids.length);
+  let done = 0;
+  let failed = 0;
+  await Promise.allSettled(ids.map((id) =>
+    deleteOne(id)
+      .catch(() => { failed++; })
+      .finally(() => { done++; updateOverlay(done, ids.length); })
+  ));
+  selected.clear();
+  hideOverlay();
+  refresh();
+  if (failed > 0) alert(`${failed} de ${ids.length} no se pudieron borrar.`);
+});
+
+let lastSessions = [];
 
 async function refresh() {
   let sessions;
@@ -250,10 +433,12 @@ async function refresh() {
   } catch {
     return;
   }
+  lastSessions = sessions;
 
   const rows = document.getElementById('rows');
   const empty = document.getElementById('empty');
   renderStats(sessions);
+  updateToolbar(sessions);
 
   if (sessions.length === 0) {
     rows.innerHTML = '';
@@ -264,23 +449,27 @@ async function refresh() {
 
   rows.innerHTML = sessions.map((s) => `
     <tr>
+      <td><input type="checkbox" class="row-check" data-id="${escapeHtml(s.id)}" ${selected.has(s.id) ? 'checked' : ''} /></td>
       <td>
         <span class="dot ${s.state === 'active' ? 'state-active' : 'state-idle'}">●</span>
-        <span class="state-label ${s.state === 'active' ? 'state-active' : 'state-idle'}">${s.state === 'active' ? 'activa' : 'inactiva'}</span>
+        <span class="state-label ${s.state === 'active' ? 'state-active' : 'state-idle'}">${s.state === 'active' ? 'reciente' : 'inactiva'}</span>
       </td>
-      <td>
+      <td class="col-session">
         <div class="project">
-          <span class="path">${escapeHtml(s.title || shortPath(s.cwd, s.projectFolder))}</span>
-          <span class="branch">${escapeHtml(shortPath(s.cwd, s.projectFolder))}${s.gitBranch ? ' · ' + escapeHtml(s.gitBranch) : ''}</span>
+          <span class="path" title="${escapeHtml(s.title || shortPath(s.cwd, s.projectFolder))}">${escapeHtml(s.title || shortPath(s.cwd, s.projectFolder))}</span>
+          <span class="branch" title="${escapeHtml(shortPath(s.cwd, s.projectFolder))}${s.gitBranch ? ' · ' + escapeHtml(s.gitBranch) : ''}">${escapeHtml(shortPath(s.cwd, s.projectFolder))}${s.gitBranch ? ' · ' + escapeHtml(s.gitBranch) : ''}</span>
+        </div>
+      </td>
+      <td><button class="copy-btn" title="Copiar comando para reanudar esta sesión" onclick="copyResumeCmd('${s.id}', this)">📋</button></td>
+      <td class="date">${formatAbsolute(s.openedAtMs)}</td>
+      <td class="date">
+        <div class="project">
+          <span>${formatAbsolute(s.lastActivityMs)}</span>
+          <span class="branch ago">hace ${formatAgo(s.lastActivityMs)}</span>
         </div>
       </td>
       <td><span class="chip">${escapeHtml(s.sourceLabel)}</span></td>
       <td>${s.models.map((m) => `<span class="chip">${escapeHtml(m)}</span>`).join(' ') || '-'}</td>
-      <td class="num">${formatCost(s)}</td>
-      <td class="num subcost">${s.subagentCostUsd > 0 ? formatUsd(s.subagentCostUsd) : '-'}</td>
-      <td class="num">${formatTokens(s.tokens)}</td>
-      <td class="action" title="${escapeHtml(s.lastAction || '')}">${escapeHtml(s.lastAction || '-')}</td>
-      <td class="ago">${formatAgo(s.lastSeenMs)}</td>
       <td class="actions-col"><button class="del-btn" title="Borrar sesión" onclick="deleteSession('${s.id}')">🗑</button></td>
     </tr>
   `).join('');
