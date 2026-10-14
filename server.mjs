@@ -7,6 +7,7 @@ import { getSessionSummaries, getSessionDetail, deleteSession } from './lib/sess
 import {
   getAllBranches, getAllBranchPrs, getAllWorktreeSizes, deleteBranch, openBranchFolder, removeWorktreeAndBranch, findRepo,
 } from './lib/branches.mjs';
+import { getGithubOverview } from './lib/github.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const config = loadConfig();
@@ -85,6 +86,15 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/branch-prs' && req.method === 'GET') {
     try {
       sendJson(res, 200, await getAllBranchPrs(config));
+    } catch (err) {
+      sendJson(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/github' && req.method === 'GET') {
+    try {
+      sendJson(res, 200, await getGithubOverview(config));
     } catch (err) {
       sendJson(res, 500, { error: err.message });
     }

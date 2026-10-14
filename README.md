@@ -62,6 +62,54 @@ hay base de datos ni proceso intermedio.
 - Pensada para detectar y limpiar ramas de review/backup que se van quedando
   colgadas.
 
+### Pestaña Repo
+Tablero con lo que tienes pendiente en GitHub en cada repo de `repos`, en
+cuatro columnas:
+- **👀 Me piden review**: PRs con `review-requested:@me` (incluye cuando te
+  vuelven a pedir review tras cambios).
+- **🚀 Mis PRs** abiertas, con las que tienen *cambios pedidos* arriba.
+- **🔎 Revisadas por mí**: PRs abiertas de otros que ya has revisado
+  (`reviewed-by:@me`), por si te han contestado o han cambiado algo. Si te
+  vuelven a pedir review, salen solo en la primera columna.
+- **📌 Asignado a mí**: issues y PRs asignadas, sin repetir tus propias PRs.
+
+Las de dependabot no salen. Cada tarjeta es mínima (tipo y número, título,
+autor, estado, tu última review, checks, comentarios, hilos sin resolver).
+Las PRs se colorean según sus reviews (de personas: no cuentan bots como
+Copilot ni el propio autor): **verde** aprobada, **amarillo** solo comentarios
+(o aprobaciones que aún no bastan), **rojo** cambios pedidos.
+
+Al hacer clic (o Enter) se abre una **ventana centrada** con el detalle
+(ramas, revisores y qué hizo cada uno, checks que fallan, tamaño del cambio,
+etiquetas, fechas), la **descripción** y la **conversación** tal como las pinta
+GitHub: comentarios, reviews (aprobó / pidió cambios / comentó) y los **hilos
+de comentarios en el código** con fichero y línea (los pendientes abiertos,
+los resueltos plegados). Todo sale del `bodyHTML` de GitHub, pedido por
+GraphQL en una sola llamada por repo. Mientras está abierta la página de detrás
+no se mueve, aunque llegues al final del scroll. Se cierra con ✕, Esc o clic
+fuera. **↗** abre la PR/issue en GitHub.
+
+**Actualización automática y avisos**: se recarga sola cada 2 minutos (también
+con la pestaña en segundo plano) y compara con la foto anterior. Avisa de:
+PR nueva para revisar, algo nuevo asignado, tu PR aprobada o con cambios
+pedidos, y comentarios/reviews nuevos **de otra persona** en cualquier cosa en
+la que participas (`involves:@me`: autor, asignado, mencionado o has
+comentado), aunque no esté en las columnas. No avisa de tus propios
+comentarios ni de bots (copilot, dependabot, github-actions).
+
+Cada novedad pone un **círculo rojo con el número** en la esquina de su
+tarjeta, y el total sale en la pestaña Repo y en el título del navegador. Al
+abrir la tarjeta (o su ↗) se marca como vista y el contador baja. Se guardan en
+el navegador, así que sobreviven a una recarga; las de cosas que ya no están
+en el tablero (mergeadas, cerradas) se descartan solas. Con **🔔 Avisos
+activados** además suena un sonido y sale una notificación del sistema (pide
+permiso la primera vez); se recuerda entre recargas. El navegador no deja
+sonar audio hasta el primer clic en la página tras cargarla.
+
+Usa el `gh` del mismo entorno que el repo (en WSL, el de la distro): `@me` es
+esa sesión. Las búsquedas van en paralelo y cada sección puede fallar por su
+cuenta (p. ej. un timeout de red) sin tumbar a las demás.
+
 ## 🚀 Uso
 
 1. Copia la config de ejemplo y edita tus rutas reales:
