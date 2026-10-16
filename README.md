@@ -84,6 +84,14 @@ Las PRs se colorean según sus reviews (de personas: no cuentan bots como
 Copilot ni el propio autor): **verde** aprobada, **amarillo** solo comentarios
 (o aprobaciones que aún no bastan), **rojo** cambios pedidos.
 
+Cada tarjeta tiene dos botones (salen al pasar por encima, o siempre si están
+activos): **📌 Fijar arriba** y **⤓ Mandar al final**. Las fijadas van primero
+en su columna y con un contorno azul; las mandadas al final, abajo y
+atenuadas; el resto, en su orden normal. Pulsar el mismo botón otra vez lo
+quita. Se guarda en el navegador, así que sobrevive a recargas y a las
+actualizaciones automáticas (que además ya no te mueven el scroll de las
+columnas).
+
 Al hacer clic (o Enter) se abre una **ventana centrada** con el detalle
 (ramas, revisores y qué hizo cada uno, checks que fallan, tamaño del cambio,
 etiquetas, fechas), la **descripción** y la **conversación** tal como las pinta
@@ -107,7 +115,10 @@ pedidos, y comentarios/reviews nuevos **de otra persona** en cualquier cosa en
 la que participas (`involves:@me`: autor, asignado, mencionado o has
 comentado), aunque no esté en las columnas. No avisa de tus propios
 comentarios ni de bots (copilot, dependabot, github-actions). De las PRs de
-**Me piden review** solo avisa cuando llegan, no de sus comentarios.
+**Me piden review** solo avisa cuando llegan, no de sus comentarios. Si llega
+una que ya habías revisado (p. ej. pediste cambios y el autor vuelve a pedirte
+review), es una **re-review**: el aviso dice "te pide que vuelvas a revisar
+(habías pedido cambios)" y la tarjeta lleva la etiqueta **↻ re-review**.
 
 Cada novedad pone un **círculo rojo con el número** en la esquina de su
 tarjeta, y el total sale en la pestaña Repo y en el título del navegador. Al

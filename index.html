@@ -385,7 +385,35 @@
   .gh-pill.green { color: var(--green); }
   .gh-pill.gray { color: var(--gray); }
   .gh-pill.amber { color: #fbbf24; }
+  .gh-pill.rereview { color: #c4b5fd; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45); border-radius: 999px; padding: 0 7px; }
+
+  /* boton Actualizar mientras recarga a peticion del usuario */
+  .gh-btn { display: inline-flex; align-items: center; gap: 7px; }
+  .btn-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(124,156,255,0.25); border-top-color: var(--accent); animation: spin 0.7s linear infinite; }
   .gh-ago { color: var(--muted); white-space: nowrap; margin-left: auto; }
+  /* fijar arriba / mandar al final: aparecen al pasar por la tarjeta, o siempre si estan activos */
+  .gh-card-actions { display: inline-flex; gap: 2px; }
+  .gh-pin-btn {
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--muted);
+    cursor: pointer;
+    opacity: 0;
+    filter: grayscale(1);
+    transition: opacity 0.12s ease, filter 0.12s ease;
+  }
+  .gh-card:hover .gh-pin-btn, .gh-card:focus-within .gh-pin-btn, .gh-pin-btn.on { opacity: 1; }
+  .gh-pin-btn:hover { background: var(--panel-2); border-color: var(--border); filter: none; color: var(--text); }
+  .gh-pin-btn.on { filter: none; color: var(--accent); border-color: rgba(124,156,255,0.4); }
+  .gh-pin-btn:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+  .gh-card.pinned { box-shadow: 0 0 0 1px rgba(124,156,255,0.35), 0 6px 18px -10px rgba(124,156,255,0.6); }
+  .gh-card.sunk { opacity: 0.5; }
+  .gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
+  @media (hover: none) { .gh-pin-btn { opacity: 1; } } /* en tactil no hay "pasar por encima" */
   .gh-open { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 0 5px; font-size: 13px; }
   .gh-open:hover { color: var(--accent); background: var(--panel-2); }
 
@@ -1432,6 +1460,7 @@ function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
     if (item.isDraft) pills.push('<span class="gh-pill gray">borrador</span>');
+    if (item.reReview) pills.push('<span class="gh-pill rereview" title="Ya la revisaste y te piden que vuelvas a mirarla">↻ re-review</span>');
     pills.push(reviewPill(item));
     if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill gray" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
     pills.push(checksPill(item.checks));
@@ -1452,16 +1481,45 @@ function kindTag(item) {
   return `<span class="gh-kind kind-${slug}" title="Tipo de issue: ${escapeHtml(name)}">${escapeHtml(name.toUpperCase())}</span>`;
 }
 
+// ---- Fijar arriba / mandar al final ----
+// Por tarjeta (clave "repo#numero"): 'top' o 'bottom'. Se guarda en el navegador, asi que
+// sobrevive a recargas y a las actualizaciones automaticas.
+
+const PINS_PREF = 'klawmo.ghPins';
+const pins = new Map();
+try { for (const [k, v] of JSON.parse(localStorage.getItem(PINS_PREF) || '[]')) pins.set(k, v); } catch { /* sin guardar */ }
+
+const PIN_RANK = { top: 0, bottom: 2 }; // lo demas va en medio (1), en su orden normal
+
+function togglePin(key, where, btn) {
+  if (pins.get(key) === where) pins.delete(key);
+  else pins.set(key, where); // fijar y mandar al final son excluyentes
+  try { localStorage.setItem(PINS_PREF, JSON.stringify([...pins])); } catch { /* solo esta sesion */ }
+  const hadFocus = btn === document.activeElement;
+  renderGithub();
+  // la tarjeta se ha movido: el foco vuelve al mismo boton en su nuevo sitio
+  if (hadFocus) document.querySelector(`.gh-card[data-key="${CSS.escape(key)}"] .gh-pin-btn[data-pin="${where}"]`)?.focus();
+}
+
+function pinButtons(key) {
+  const state = pins.get(key);
+  const btn = (where, icon, onTitle, offTitle) =>
+    `<button class="gh-pin-btn${state === where ? ' on' : ''}" data-pin="${where}" aria-pressed="${state === where}" title="${state === where ? onTitle : offTitle}">${icon}</button>`;
+  return `<span class="gh-card-actions">${btn('top', '📌', 'Quitar de arriba', 'Fijar arriba')}${btn('bottom', '⤓', 'Sacar del final', 'Mandar al final')}</span>`;
+}
+
 function renderCard(key, item) {
   const n = unseen.get(key);
   const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
+  const pin = pins.get(key) === 'top' ? ' pinned' : pins.get(key) === 'bottom' ? ' sunk' : '';
   return `
-    <div class="gh-card${color}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
+    <div class="gh-card${color}${pin}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
       ${n ? `<span class="gh-notif" title="${n} novedad(es) desde la última vez que la abriste">${n > 9 ? '9+' : n}</span>` : ''}
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
         <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
+        ${pinButtons(key)}
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
       </div>
       <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
@@ -1471,7 +1529,9 @@ function renderCard(key, item) {
 
 function renderColumn(repo, { key, title, empty }) {
   const section = repo[key];
-  const cards = section.items.map((item) => {
+  const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? 1;
+  // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
+  const cards = [...section.items].sort((a, b) => rank(a) - rank(b)).map((item) => {
     const k = itemKey(repo.repoLabel, item);
     githubItems.set(k, item);
     return renderCard(k, item);
@@ -1480,7 +1540,7 @@ function renderColumn(repo, { key, title, empty }) {
   return `
     <section class="gh-col">
       <div class="gh-col-head">${title}<span class="count">${section.items.length}</span></div>
-      <div class="gh-col-body">${error}${cards || (section.error ? '' : `<div class="gh-empty">${empty}</div>`)}</div>
+      <div class="gh-col-body" data-col="${escapeHtml(`${repo.repoLabel}:${key}`)}">${error}${cards || (section.error ? '' : `<div class="gh-empty">${empty}</div>`)}</div>
     </section>`;
 }
 
@@ -1496,10 +1556,18 @@ function renderGithub() {
     return;
   }
   githubItems.clear();
+  // se repinta todo (cada actualizacion, al fijar...): se guarda y restaura el scroll de cada
+  // columna para que no vuelva arriba sola
+  const scrolls = new Map([...content.querySelectorAll('.gh-col-body')].map((el) => [el.dataset.col, el.scrollTop]));
+  const outerScroll = content.scrollTop;
   const showRepoName = githubData.length > 1;
   content.innerHTML = githubData.map((repo) => `
     ${showRepoName ? `<div class="gh-repo-name">${escapeHtml(repo.repoLabel)}</div>` : ''}
     <div class="gh-board${showRepoName ? '' : ' single'}">${GH_COLUMNS.map((col) => renderColumn(repo, col)).join('')}</div>`).join('');
+  for (const el of content.querySelectorAll('.gh-col-body')) {
+    if (scrolls.has(el.dataset.col)) el.scrollTop = scrolls.get(el.dataset.col);
+  }
+  content.scrollTop = outerScroll;
 }
 
 // Sin "actualizado hace…": solo se dice algo si la ultima actualizacion fallo.
@@ -1508,7 +1576,6 @@ function renderGithubStatus() {
   status.innerHTML = githubRefreshError && githubLoadedAt
     ? `<span style="color: var(--red)" title="${escapeHtml(githubRefreshError)}">⚠ no se pudo actualizar; mostrando lo de hace ${formatAgo(githubLoadedAt)}</span>`
     : '';
-  document.getElementById('ghRefreshBtn').disabled = githubLoading;
 }
 
 // El contador de la pestaña (y del titulo del navegador) son las novedades sin ver: baja
@@ -1547,7 +1614,13 @@ function diffGithub(prev, next) {
 
     const wasIn = (section, item) => (before[section]?.items || []).some((i) => i.number === item.number);
     for (const item of repo.reviewRequested.items) {
-      if (!wasIn('reviewRequested', item)) add('review', item, `${item.author} te pide review`);
+      if (wasIn('reviewRequested', item)) continue;
+      if (item.reReview) {
+        const why = item.myReview === 'CHANGES_REQUESTED' ? ' (habías pedido cambios)' : '';
+        add('review', item, `${item.author} te pide que vuelvas a revisar${why}`);
+      } else {
+        add('review', item, `${item.author} te pide review`);
+      }
     }
     for (const item of repo.assigned.items) {
       if (!wasIn('assigned', item)) add('assigned', item, 'Te la han asignado');
@@ -1687,11 +1760,27 @@ function announce(events) {
 
 // ---- Carga y actualizacion automatica ----
 
-async function loadGithub({ force = false } = {}) {
-  if (githubLoading) return;
-  githubLoading = true;
-  renderGithubStatus();
-  if (!githubData) renderGithub();
+// El boton Actualizar solo gira cuando lo pulsa el usuario (no en cada comprobacion de 30 s,
+// que lo haria parpadear). Si se pulsa mientras corre una comprobacion automatica, la recarga
+// forzada se encadena al terminar y el boton sigue girando hasta entonces.
+let manualRefresh = false;
+let forceQueued = false;
+
+function renderRefreshBtn() {
+  const btn = document.getElementById('ghRefreshBtn');
+  btn.disabled = manualRefresh;
+  btn.innerHTML = manualRefresh ? '<span class="btn-spinner" aria-hidden="true"></span>Actualizando…' : '↻ Actualizar';
+}
+
+function refreshNow() {
+  if (manualRefresh) return;
+  manualRefresh = true;
+  renderRefreshBtn();
+  if (githubLoading) forceQueued = true;
+  else loadGithub({ force: true });
+}
+
+async function fetchGithub(force) {
   try {
     const res = await fetch(force ? '/api/github?force=1' : '/api/github');
     if (!res.ok) throw new Error(String(res.status));
@@ -1705,13 +1794,11 @@ async function loadGithub({ force = false } = {}) {
   } catch (err) {
     githubRefreshError = err.message;
     if (!githubData) {
-      githubLoading = false;
       renderGithubStatus();
       document.getElementById('repoContent').innerHTML = `<div class="empty">No se pudo cargar GitHub: ${escapeHtml(err.message)}</div>`;
       return;
     }
   }
-  githubLoading = false;
   renderGithub();
   // novedades de cosas que ya no estan en el tablero (mergeadas, cerradas...) ya no se pueden ver
   let pruned = false;
@@ -1720,6 +1807,24 @@ async function loadGithub({ force = false } = {}) {
   updateRepoBadge();
   // si la ventana esta abierta, se refresca con los datos nuevos
   if (modalKey && githubItems.has(modalKey)) openModal(modalKey, { refresh: true });
+}
+
+async function loadGithub({ force = false } = {}) {
+  if (githubLoading) return;
+  githubLoading = true;
+  if (!githubData) renderGithub();
+  try {
+    await fetchGithub(force);
+  } finally {
+    githubLoading = false;
+    if (forceQueued) {
+      forceQueued = false;
+      loadGithub({ force: true });
+    } else if (force) {
+      manualRefresh = false;
+      renderRefreshBtn();
+    }
+  }
 }
 
 // ---- Ventana con el detalle ----
@@ -1764,6 +1869,10 @@ function renderMeta(item) {
     if (item.isDraft) rows.push(['Estado', '<span class="gh-pill gray">borrador</span>']);
     const decision = REVIEW_DECISIONS[item.reviewDecision];
     rows.push(['Review', reviewPill(item) || (decision ? `<span class="gh-pill ${decision.cls}">${decision.label}</span>` : '<span class="ago">sin reviews</span>')]);
+    if (item.reReview) {
+      const mine = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' }[item.myReview] || 'la revisaste';
+      rows.push(['Re-review', `<span class="gh-pill rereview">↻ te piden que vuelvas a revisarla</span> <span class="ago">(la última vez ${mine})</span>`]);
+    }
     const humans = item.latestReviews.filter((r) => !BOT_RE.test(r.author));
     const verb = { APPROVED: 'aprobó', CHANGES_REQUESTED: 'pidió cambios', COMMENTED: 'comentó', DISMISSED: 'descartada' };
     if (humans.length) rows.push(['Revisores', humans.map((r) => `${escapeHtml(r.author)} <span class="ago">(${verb[r.state] || r.state.toLowerCase()})</span>`).join(', ')]);
@@ -1874,6 +1983,8 @@ const repoContent = document.getElementById('repoContent');
 repoContent.addEventListener('click', (e) => {
   const card = e.target.closest('.gh-card');
   if (!card) return;
+  const pinBtn = e.target.closest('.gh-pin-btn');
+  if (pinBtn) { togglePin(card.dataset.key, pinBtn.dataset.pin, pinBtn); return; }
   // ↗ abre GitHub sin abrir la ventana, pero cuenta como "visto"
   if (e.target.closest('a')) { markSeen(card.dataset.key); return; }
   openModal(card.dataset.key);
@@ -1884,7 +1995,7 @@ repoContent.addEventListener('keydown', (e) => {
   e.preventDefault();
   openModal(card.dataset.key);
 });
-document.getElementById('ghRefreshBtn').addEventListener('click', () => loadGithub({ force: true }));
+document.getElementById('ghRefreshBtn').addEventListener('click', refreshNow);
 document.getElementById('ghNotifyBtn').addEventListener('click', toggleNotify);
 
 renderNotifyBtn();
