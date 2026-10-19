@@ -84,6 +84,15 @@ Las PRs se colorean según sus reviews (de personas: no cuentan bots como
 Copilot ni el propio autor): **verde** aprobada, **amarillo** solo comentarios
 (o aprobaciones que aún no bastan), **rojo** cambios pedidos.
 
+**Use cases y sus tasks**: las tasks que son *sub-issues* de un use case salen
+apiladas bajo él, unidas por un hilo morado (soporta varias tasks por use
+case). El use case lleva cuántas de sus tasks están hechas (🧩 1/3). Si el use
+case de una task no está en tu columna (no es tuyo o está cerrado), sale una
+cabecera "fantasma" con borde discontinuo y su enlace, para no perder el
+contexto. El grupo se coloca donde toque a su miembro mejor colocado (si
+fijas una task arriba, sube con su use case). En la ventana de detalle de una
+task sale a qué use case pertenece.
+
 Cada tarjeta tiene dos botones (salen al pasar por encima, o siempre si están
 activos): **📌 Fijar arriba** y **⤓ Mandar al final**. Las fijadas van primero
 en su columna y con un contorno azul; las mandadas al final, abajo y
