@@ -65,12 +65,18 @@ hay base de datos ni proceso intermedio.
 ### Pestaña Repo
 Tablero con lo que tienes pendiente en GitHub en cada repo de `repos`, en
 cuatro columnas:
-- **👀 Me piden review**: PRs con `review-requested:@me` (incluye cuando te
-  vuelven a pedir review tras cambios).
+- **👀 Me piden review**: PRs nuevas para ti con `review-requested:@me` (las
+  re-reviews van a "Revisadas por mí").
 - **🚀 Mis PRs** abiertas, con las que tienen *cambios pedidos* arriba.
 - **🔎 Revisadas por mí**: PRs abiertas de otros que ya has revisado
   (`reviewed-by:@me`), por si te han contestado o han cambiado algo. Si te
-  vuelven a pedir review, salen solo en la primera columna.
+  vuelven a pedir review de una que ya revisaste (**re-review**, p. ej. tras
+  pedir cambios), se queda aquí pero sube a un tramo propio **"↻ Te toca
+  revisar"** (el resto, debajo, en "Esperando a otros") y la tarjeta lleva una
+  franja "↻ Te toca revisarla de nuevo · pediste cambios". Es un estado, no un
+  aviso; el aviso salta una vez cuando llega. Para verlo sin esperar a que
+  pase de verdad: `http://localhost:7878/?demo=rereview` lo simula en tu
+  navegador sobre una de tus PRs revisadas.
 - **📌 Asignado a mí**: issues y PRs asignadas, sin repetir tus propias PRs.
 
 La etiqueta de tipo de cada tarjeta es **PR** (azul) o el *tipo de issue* de
@@ -103,11 +109,17 @@ columnas).
 
 Al hacer clic (o Enter) se abre una **ventana centrada** con el detalle
 (ramas, revisores y qué hizo cada uno, checks que fallan, tamaño del cambio,
-etiquetas, fechas), la **descripción** y la **conversación** tal como las pinta
-GitHub: comentarios, reviews (aprobó / pidió cambios / comentó) y los **hilos
-de comentarios en el código** con fichero y línea (los pendientes abiertos,
-los resueltos plegados). Todo sale del `bodyHTML` de GitHub, pedido por
-GraphQL en una sola llamada por repo. Mientras está abierta la página de detrás
+etiquetas, fechas), la **descripción** y la **conversación** como una sola
+**línea de tiempo**: un raíl vertical con el avatar de cada persona como nodo.
+Los comentarios generales son tarjetas; las reviews, una línea con su estado
+sobre el avatar (✓ aprobó, ✗ pidió cambios, 💬 comentó). Los **comentarios en el
+código** cuelgan de la review en la que se hicieron (con hilo y codo, como los
+use cases y sus tasks), cada uno con su fichero, línea y el trozo de **diff**
+comentado; y las **respuestas** cuelgan del comentario original. Los hilos
+resueltos salen plegados. Los bots (detectados porque GitHub los marca como
+`Bot`, p. ej. Aikido, además de copilot/dependabot/github-actions) salen
+atenuados, no avisan y no cuentan para el color de la PR. Todo sale del HTML
+que pinta GitHub, pedido por GraphQL en una sola llamada por repo. Mientras está abierta la página de detrás
 no se mueve, aunque llegues al final del scroll. Se cierra con ✕, Esc o clic
 fuera. **↗** abre la PR/issue en GitHub.
 
@@ -130,8 +142,20 @@ review), es una **re-review**: el aviso dice "te pide que vuelvas a revisar
 (habías pedido cambios)" y la tarjeta lleva la etiqueta **↻ re-review**.
 
 Cada novedad pone un **círculo rojo con el número** en la esquina de su
-tarjeta, y el total sale en la pestaña Repo y en el título del navegador. Al
-abrir la tarjeta (o su ↗) se marca como vista y el contador baja. Se guardan en
+tarjeta (al pasar el ratón por él se ven los avisos), y el total sale en la
+pestaña Repo y en el título del navegador. Al abrir la tarjeta (o su ↗) se
+marca como vista y el contador baja.
+
+**Qué ha cambiado exactamente**: cada vez que abres una tarjeta se guarda una
+foto (título, descripción, etiquetas, estado de review, checks, borrador,
+hilos sin resolver). La siguiente vez, arriba de la ventana sale un recuadro
+**🆕 Novedades** con los avisos que te llegaron y la lista concreta de
+cambios ("Título cambiado: antes → ahora", "La descripción ha cambiado",
+"Review: comentada → aprobada", "Checks: ahora fallan 2"…). En la
+conversación, los comentarios y reviews nuevos de otras personas llevan la
+etiqueta **NUEVO** (los hilos de código resueltos que tengan algo nuevo se
+despliegan), y "↓ Ir al primero" te lleva al primero. Para las tarjetas que
+nunca has abierto, la referencia es cuando klawMo las vio por primera vez. Se guardan en
 el navegador, así que sobreviven a una recarga; las de cosas que ya no están
 en el tablero (mergeadas, cerradas) se descartan solas. Con **🔔 Avisos
 activados** además suena un sonido y sale una notificación del sistema (pide
@@ -141,6 +165,12 @@ sonar audio hasta el primer clic en la página tras cargarla.
 Usa el `gh` del mismo entorno que el repo (en WSL, el de la distro): `@me` es
 esa sesión. Las búsquedas van en paralelo y cada sección puede fallar por su
 cuenta (p. ej. un timeout de red) sin tumbar a las demás.
+
+### Temas
+El botón **Tema** de la cabecera cambia al momento (fondo incluido) entre
+**Classic** (azul) y **540** (negro y amarillo), y se recuerda en el navegador.
+Solo cambian los colores decorativos: los que significan algo (tipos de issue,
+círculo rojo de avisos, estados de review y checks) son iguales en los dos.
 
 ## 🚀 Uso
 

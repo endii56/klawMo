@@ -4,20 +4,60 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>klawMo</title>
+<script>
+  // tema elegido, aplicado antes de pintar nada (si no, se ve un instante el otro)
+  try { if (localStorage.getItem('klawmo.theme') === 'amarillo') document.documentElement.dataset.theme = 'amarillo'; } catch {}
+</script>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230e1032'/%3E%3Cg stroke='%23d97757' stroke-linecap='round'%3E%3Cpath stroke-width='7' d='M32 11v42M11 32h42'/%3E%3Cpath stroke-width='6' d='M18 18l28 28M46 18L18 46'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='5' fill='%23f2a68b'/%3E%3C/svg%3E" />
 <style>
+  /* Tema por defecto "Classic" (azul). Los colores con significado propio NO dependen del tema:
+     tipos (PR/TASK/USE CASE/CONCERN), circulo rojo de avisos, estados de review y checks. */
   :root {
     color-scheme: dark;
+    --bg-base: #0e1032;
     --panel: #12151c;
+    --panel-rgb: 18,21,28;
     --panel-2: #171b24;
     --border: #232836;
+    --border-strong: #3a4256;
     --text: #e7e9ee;
     --muted: #8891a3;
     --accent: #7c9cff;
+    --accent-rgb: 124,156,255;
+    --on-accent: #fff;
+    --on-accent-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    --grad-a: #5b7cfa;
+    --grad-b: #8b5cf6;
+    --grad-b-rgb: 139,92,246;
+    --grad-c: #2dd4bf;
+    --grad-c-rgb: 45,212,191;
+    --link: #6ea8fe;
     --green: #34d399;
     --gray: #5b6472;
     --red: #f87171;
     --radius: 12px;
+  }
+  /* Tema "540": negro y amarillo */
+  :root[data-theme="amarillo"] {
+    --bg-base: #0a0a0a;
+    --panel: #0f0f0f;
+    --panel-rgb: 15,15,15;
+    --panel-2: #171717;
+    --border: #2c2a24;
+    --border-strong: #57513b;
+    --text: #f5f5f4;
+    --muted: #a8a59a;
+    --accent: #facc15;
+    --accent-rgb: 250,204,21;
+    --on-accent: #141100;
+    --on-accent-shadow: none;
+    --grad-a: #fde047;
+    --grad-b: #facc15;
+    --grad-b-rgb: 250,204,21;
+    --grad-c: #f59e0b;
+    --grad-c-rgb: 245,158,11;
+    --link: #fde047;
+    --gray: #6e6b61;
   }
   * { box-sizing: border-box; }
   /* "hidden" siempre gana: si no, un display: flex/inline-block de una clase lo pisa */
@@ -26,7 +66,7 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
     margin: 0;
     /* fallback si no hay WebGL: el canvas del fondo animado se pinta encima */
-    background: #0e1032;
+    background: var(--bg-base);
     color: var(--text);
   }
   #bgCanvas {
@@ -196,7 +236,7 @@
     gap: 2px;
     padding: 4px;
     margin-bottom: 16px;
-    background: rgba(18,21,28,0.78);
+    background: rgba(var(--panel-rgb),0.78);
     border: 1px solid var(--border);
     border-radius: 13px;
     backdrop-filter: blur(8px);
@@ -209,8 +249,8 @@
     left: 0;
     width: 0;
     border-radius: 9px;
-    background: linear-gradient(135deg, #5b7cfa 0%, #8b5cf6 55%, #2dd4bf 125%);
-    box-shadow: 0 6px 22px -6px rgba(110,110,250,0.8), inset 0 1px 0 rgba(255,255,255,0.28);
+    background: linear-gradient(135deg, var(--grad-a) 0%, var(--grad-b) 55%, var(--grad-c) 125%);
+    box-shadow: 0 6px 22px -6px rgba(var(--accent-rgb),0.8), inset 0 1px 0 rgba(255,255,255,0.28);
     transition: left 0.3s cubic-bezier(0.4, 0.1, 0.2, 1), width 0.3s cubic-bezier(0.4, 0.1, 0.2, 1);
   }
   .tab-btn {
@@ -230,8 +270,24 @@
     transition: color 0.2s ease;
   }
   .tab-btn:hover { color: var(--text); }
-  .tab-btn.active { color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
-  .tab-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+  .tab-btn.active { color: var(--on-accent); text-shadow: var(--on-accent-shadow); }
+  .tab-btn:focus-visible { outline: 2px solid var(--on-accent); outline-offset: -2px; }
+
+  .header-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .theme-btn:hover { color: var(--text); border-color: var(--accent); }
+  .theme-swatch { width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(135deg, var(--grad-a), var(--grad-c)); box-shadow: 0 0 0 1px rgba(255,255,255,0.2); }
 
   /* Carga: anillo con degradado girando + punto que late, centrado en la tarjeta */
   .loading-state { height: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: var(--muted); font-size: 13px; }
@@ -241,10 +297,10 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: conic-gradient(from 0deg, rgba(91,124,250,0) 0deg, #5b7cfa 140deg, #8b5cf6 250deg, #2dd4bf 360deg);
+    background: conic-gradient(from 0deg, rgba(var(--accent-rgb),0) 0deg, var(--grad-a) 140deg, var(--grad-b) 250deg, var(--grad-c) 360deg);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px));
-    filter: drop-shadow(0 0 8px rgba(91,124,250,0.55));
+    filter: drop-shadow(0 0 8px rgba(var(--accent-rgb),0.55));
     animation: spin 0.9s linear infinite;
   }
   .loader::after {
@@ -252,7 +308,7 @@
     position: absolute;
     inset: 15px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(45,212,191,0.95), rgba(45,212,191,0) 70%);
+    background: radial-gradient(circle, rgba(var(--grad-c-rgb),0.95), rgba(var(--grad-c-rgb),0) 70%);
     animation: pulse-dot 1.2s ease-in-out infinite;
   }
   @keyframes pulse-dot { 50% { transform: scale(0.55); opacity: 0.45; } }
@@ -369,7 +425,7 @@
     gap: 6px;
     transition: border-color 0.12s ease, transform 0.12s ease;
   }
-  .gh-card:hover { border-color: #3a4256; transform: translateY(-1px); }
+  .gh-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
   .gh-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .gh-card-top { display: flex; align-items: center; gap: 7px; font-size: 11.5px; }
   .gh-card-title { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
@@ -389,7 +445,7 @@
 
   /* boton Actualizar mientras recarga a peticion del usuario */
   .gh-btn { display: inline-flex; align-items: center; gap: 7px; }
-  .btn-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(124,156,255,0.25); border-top-color: var(--accent); animation: spin 0.7s linear infinite; }
+  .btn-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(var(--accent-rgb),0.25); border-top-color: var(--accent); animation: spin 0.7s linear infinite; }
   .gh-ago { color: var(--muted); white-space: nowrap; margin-left: auto; }
   /* fijar arriba / mandar al final: aparecen al pasar por la tarjeta, o siempre si estan activos */
   .gh-card-actions { display: inline-flex; gap: 2px; }
@@ -408,9 +464,9 @@
   }
   .gh-card:hover .gh-pin-btn, .gh-card:focus-within .gh-pin-btn, .gh-pin-btn.on { opacity: 1; }
   .gh-pin-btn:hover { background: var(--panel-2); border-color: var(--border); filter: none; color: var(--text); }
-  .gh-pin-btn.on { filter: none; color: var(--accent); border-color: rgba(124,156,255,0.4); }
+  .gh-pin-btn.on { filter: none; color: var(--accent); border-color: rgba(var(--accent-rgb),0.4); }
   .gh-pin-btn:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
-  .gh-card.pinned { box-shadow: 0 0 0 1px rgba(124,156,255,0.35), 0 6px 18px -10px rgba(124,156,255,0.6); }
+  .gh-card.pinned { box-shadow: 0 0 0 1px rgba(var(--accent-rgb),0.35), 0 6px 18px -10px rgba(var(--accent-rgb),0.6); }
   /* Use case con sus tasks: hilo morado que baja de la tarjeta del use case y entra en
      cada task con un codo redondeado. 8px = hueco entre tarjetas; 14px = altura del codo. */
   .gh-stack { display: flex; flex-direction: column; gap: 8px; --thread: rgba(192,132,252,0.5); }
@@ -449,6 +505,35 @@
     background: rgba(192,132,252,0.05);
   }
   .gh-ghost-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Re-review ("te toca"): tramo propio arriba de "Revisadas por mi" y una franja fina en la
+     tarjeta, en el color de acento del tema. Es un estado, no un aviso: sin rojo ni animacion. */
+  .gh-col-divider {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .gh-col-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+  .gh-col-divider.turn { color: var(--accent); }
+  .gh-col-divider.turn::after { border-top-color: rgba(var(--accent-rgb),0.35); }
+  .gh-col-divider:not(:first-child) { margin-top: 6px; }
+  .gh-card.turn { border-top-color: rgba(var(--accent-rgb),0.55); border-right-color: rgba(var(--accent-rgb),0.25); border-bottom-color: rgba(var(--accent-rgb),0.25); }
+  .gh-turn-band {
+    margin: -9px -11px 2px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--accent);
+    background: rgba(var(--accent-rgb),0.1);
+    border-bottom: 1px solid rgba(var(--accent-rgb),0.22);
+    border-radius: 8px 8px 0 0;
+  }
+  .gh-turn-band span { color: var(--muted); font-weight: 500; }
+  .demo-note { color: #fbbf24; }
   .gh-card.sunk { opacity: 0.5; }
   .gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
   @media (hover: none) { .gh-pin-btn { opacity: 1; } } /* en tactil no hay "pasar por encima" */
@@ -506,23 +591,96 @@
   .gh-modal-scroll { overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px 28px; }
   body.modal-open { overflow: hidden; }
 
-  /* ---- Conversacion (comentarios, reviews e hilos en el codigo) ---- */
-  .gh-section-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 26px 0 10px; }
-  .gh-event { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
-  .gh-event-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); font-size: 12.5px; }
-  .gh-event-head b { color: var(--text); }
-  .gh-event-head .ago { margin-left: auto; }
-  .gh-event-head a { color: var(--muted); text-decoration: none; }
-  .gh-event-head a:hover { color: var(--accent); }
-  .gh-event .md { border-top: 0; padding: 10px 12px 2px; font-size: 13.5px; }
-  .gh-event.ev-approved { border-color: rgba(52,211,153,0.45); }
-  .gh-event.ev-changes { border-color: rgba(248,113,113,0.5); }
-  .gh-event.ev-bot { opacity: 0.75; }
-  .gh-thread { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px; overflow: hidden; }
-  .gh-thread > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; background: var(--panel-2); font-size: 12.5px; }
-  .gh-thread > summary::-webkit-details-marker { display: none; }
-  .gh-thread > summary code { font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
-  .gh-thread .gh-event { border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; }
+  /* ---- Conversacion: una sola linea de tiempo ----
+     Raíl vertical con el avatar de cada persona como nodo. Los comentarios generales son
+     tarjetas; las reviews, una linea con su estado sobre el avatar; los comentarios en el codigo
+     cuelgan de la review en la que se hicieron (mismo hilo con codo que use cases -> tasks),
+     y las respuestas cuelgan del comentario original. */
+  .gh-section-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 26px 0 14px; display: flex; align-items: center; gap: 10px; }
+  .gh-conv-summary { text-transform: none; letter-spacing: normal; font-weight: 500; }
+  .tl { position: relative; padding-left: 46px; }
+  .tl::before { content: ''; position: absolute; left: 15px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(var(--border) 85%, transparent); }
+  .tl-item { position: relative; margin-bottom: 18px; }
+  .tl-item:last-child { margin-bottom: 4px; }
+  .tl-item.bot, .th-c.bot { opacity: 0.7; }
+  .tl-node { position: absolute; left: -46px; top: 0; width: 32px; height: 32px; }
+  .av { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: var(--panel-2); color: var(--muted); font-weight: 700; overflow: hidden; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .av.lg { width: 32px; height: 32px; font-size: 12px; box-shadow: 0 0 0 3px var(--panel); }
+  .av.sm { width: 22px; height: 22px; font-size: 10px; }
+  .tl-badge { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 800; color: #0b0d12; box-shadow: 0 0 0 2px var(--panel); }
+  .tl-badge.approved { background: var(--green); }
+  .tl-badge.changes { background: var(--red); }
+  .tl-badge.commented { background: #9aa3b5; }
+
+  .tl-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
+  .tl-head, .tl-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .tl-head { padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); }
+  .tl-line { min-height: 32px; font-size: 13px; }
+  .tl-head b, .tl-line b, .th-c-head b { color: var(--text); }
+  .when { margin-left: auto; white-space: nowrap; }
+  .tl-head a, .tl-line a, .th-c-head a { color: var(--muted); text-decoration: none; }
+  .tl-head a:hover, .tl-line a:hover, .th-c-head a:hover { color: var(--accent); }
+  .tl-card .md { border-top: 0; padding: 10px 12px 2px; font-size: 13.5px; }
+  .tl-line + .tl-card { margin-top: 6px; }
+  .tl-item.st-approved .tl-card { border-color: rgba(52,211,153,0.45); }
+  .tl-item.st-changes .tl-card { border-color: rgba(248,113,113,0.5); }
+  .tl-verb-approved { color: var(--green); font-weight: 600; }
+  .tl-verb-changes { color: var(--red); font-weight: 600; }
+
+  /* hilos de codigo colgando de su review (10px = hueco entre hilos; 14px = altura del codo) */
+  .tl-threads { --thread: var(--border-strong); display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-left: 22px; }
+  .tl-thread-item { position: relative; }
+  .tl-thread-item::before { content: ''; position: absolute; left: -13px; top: -10px; bottom: 0; border-left: 2px solid var(--thread); }
+  .tl-thread-item:last-child::before { bottom: auto; height: calc(10px + 14px); }
+  .tl-thread-item::after { content: ''; position: absolute; left: -13px; top: 12px; width: 12px; height: 12px; border-left: 2px solid var(--thread); border-bottom: 2px solid var(--thread); border-bottom-left-radius: 9px; }
+
+  /* un hilo de comentarios en el codigo */
+  .th { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
+  .th > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; background: var(--panel-2); font-size: 12px; color: var(--muted); }
+  .th > summary::-webkit-details-marker { display: none; }
+  .th > summary::before { content: '▸'; font-size: 11px; transition: transform 0.15s ease; }
+  .th[open] > summary::before { transform: rotate(90deg); }
+  .th-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
+  .th-path .ln { color: var(--muted); }
+  .th-count { margin-left: auto; white-space: nowrap; }
+  .th.resolved > summary .th-path { color: var(--muted); }
+  .th-diff { margin: 0; padding: 6px 0; background: #0d1117; border-bottom: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
+  .th-diff span { display: block; padding: 0 12px; white-space: pre; }
+  .th-diff .add { background: rgba(46,160,67,0.16); color: #aff5b4; }
+  .th-diff .del { background: rgba(248,81,73,0.16); color: #ffdcd7; }
+  .th-diff .ctx { color: #8b949e; }
+  .th-body { padding: 10px 12px 12px; }
+  .th-c { padding: 4px 6px; margin: 0 -6px; border-radius: 8px; }
+  .th-c-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .th-c .md { border-top: 0; padding: 4px 0 0 30px; font-size: 13.5px; }
+  .th-c .md > :last-child { margin-bottom: 4px; }
+  /* respuestas: cuelgan del comentario original, el hilo sale de debajo de su avatar */
+  .th-replies { --thread: var(--border-strong); display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-left: 22px; }
+  .th-reply { position: relative; }
+  .th-reply::before { content: ''; position: absolute; left: -9px; top: -10px; bottom: 0; border-left: 2px solid var(--thread); }
+  .th-reply:last-child::before { bottom: auto; height: 10px; }
+  .th-reply::after { content: ''; position: absolute; left: -9px; top: 0; width: 9px; height: 15px; border-left: 2px solid var(--thread); border-bottom: 2px solid var(--thread); border-bottom-left-radius: 8px; }
+
+  /* ---- Novedades desde la ultima vez que abriste la tarjeta ---- */
+  .gh-news {
+    border: 1px solid rgba(var(--accent-rgb),0.5);
+    background: linear-gradient(135deg, rgba(var(--accent-rgb),0.14), rgba(var(--grad-b-rgb),0.08));
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .gh-news-title { font-weight: 700; margin-bottom: 6px; }
+  .gh-news ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .gh-news s { color: var(--muted); }
+  .gh-news .gh-jump { margin-left: 6px; padding: 1px 8px; font-size: 12px; }
+  .gh-new-tag { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; color: var(--on-accent); background: var(--accent); border-radius: 5px; padding: 1px 6px; }
+  .tl-card.is-new, .th.has-new { border-color: rgba(var(--accent-rgb),0.75); box-shadow: 0 0 0 1px rgba(var(--accent-rgb),0.35); }
+  .th-c.is-new, .tl-line.is-new { background: rgba(var(--accent-rgb),0.09); }
+  .tl-line.is-new { border-radius: 8px; padding: 0 8px; margin: 0 -8px; }
+  .is-new.flash { animation: flash-new 1.4s ease-out; }
+  @keyframes flash-new { 0%, 30% { box-shadow: 0 0 0 3px rgba(var(--accent-rgb),0.8); } }
   .gh-meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 18px; font-size: 12.5px; }
   .gh-meta dt { color: var(--muted); }
   .gh-meta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -539,12 +697,12 @@
   .md p, .md ul, .md ol, .md blockquote, .md pre, .md table, .md details { margin: 0 0 14px; }
   .md ul, .md ol { padding-left: 2em; }
   .md li + li { margin-top: 3px; }
-  .md a { color: #6ea8fe; text-decoration: none; }
+  .md a { color: var(--link); text-decoration: none; }
   .md a:hover { text-decoration: underline; }
   .md code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 85%; background: rgba(110,118,129,0.25); border-radius: 6px; padding: 0.15em 0.4em; }
   .md pre { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
   .md pre code { background: none; padding: 0; font-size: 12.5px; }
-  .md blockquote { color: var(--muted); border-left: 3px solid #3a4256; padding: 0 1em; }
+  .md blockquote { color: var(--muted); border-left: 3px solid var(--border-strong); padding: 0 1em; }
   .md table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
   .md th, .md td { border: 1px solid var(--border); padding: 6px 12px; white-space: normal; }
   .md tr:nth-child(2n) { background: rgba(255,255,255,0.02); }
@@ -560,7 +718,7 @@
   .toasts { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 95; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
   .toast {
     background: var(--panel);
-    border: 1px solid rgba(124,156,255,0.5);
+    border: 1px solid rgba(var(--accent-rgb),0.5);
     border-radius: 10px;
     padding: 10px 12px;
     font-size: 12.5px;
@@ -663,17 +821,20 @@
         <div class="subtitle">Monitorización de trabajo de Claude</div>
       </div>
     </div>
-    <div class="stats" id="stats"></div>
+    <div class="header-right">
+      <div class="stats" id="stats" style="visibility: hidden" aria-hidden="true"></div>
+      <button class="theme-btn" id="themeBtn" type="button" title="Cambiar el tema de colores"><span class="theme-swatch"></span><span id="themeLabel"></span></button>
+    </div>
   </header>
 
   <div class="tabs">
     <span class="tab-indicator" id="tabIndicator" aria-hidden="true"></span>
-    <button class="tab-btn active" id="tabSessionsBtn" onclick="switchTab('sessions')">Sesiones</button>
+    <button class="tab-btn active" id="tabRepoBtn" onclick="switchTab('repo')">Repo <span class="tab-badge" id="repoBadge" hidden></span></button>
     <button class="tab-btn" id="tabBranchesBtn" onclick="switchTab('branches')">Ramas</button>
-    <button class="tab-btn" id="tabRepoBtn" onclick="switchTab('repo')">Repo <span class="tab-badge" id="repoBadge" hidden></span></button>
+    <button class="tab-btn" id="tabSessionsBtn" onclick="switchTab('sessions')">Sesiones</button>
   </div>
 
-  <div class="card" id="sessionsCard">
+  <div class="card" id="sessionsCard" hidden>
     <div class="searchbar">
       <input type="text" id="searchInput" class="search-input" placeholder="Buscar por nombre, ruta, rama, modelo…" />
     </div>
@@ -715,7 +876,7 @@
     <div id="branchesContent"></div>
   </div>
 
-  <div class="card" id="repoCard" hidden>
+  <div class="card" id="repoCard">
     <div class="gh-toolbar">
       <span id="ghStatus"></span>
       <span class="spacer"></span>
@@ -825,6 +986,29 @@ function switchTab(tab) {
   if (tab === 'repo') loadGithub();
 }
 window.switchTab = switchTab;
+
+// ---- Tema de colores: Classic (azul) / 540 (negro y amarillo) ----
+// Solo cambia los colores "decorativos": los que significan algo (tipos, avisos, reviews,
+// checks) son los mismos en los dos temas. Se recuerda en el navegador. Las claves internas
+// (azul/amarillo) no cambian para no perder la eleccion ya guardada.
+const THEME_LABELS = { azul: 'Classic', amarillo: '540' };
+const currentTheme = () => (document.documentElement.dataset.theme === 'amarillo' ? 'amarillo' : 'azul');
+
+function renderThemeBtn() {
+  const next = currentTheme() === 'azul' ? 'amarillo' : 'azul';
+  document.getElementById('themeLabel').textContent = `Tema: ${THEME_LABELS[currentTheme()]}`;
+  document.getElementById('themeBtn').title = `Cambiar al tema ${THEME_LABELS[next]}`;
+}
+
+document.getElementById('themeBtn').addEventListener('click', () => {
+  const next = currentTheme() === 'azul' ? 'amarillo' : 'azul';
+  if (next === 'azul') delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('klawmo.theme', next); } catch { /* solo esta sesion */ }
+  window.applyBackgroundTheme?.();
+  renderThemeBtn();
+});
+renderThemeBtn();
 
 let searchTerm = '';
 
@@ -1455,15 +1639,55 @@ const GH_COLUMNS = [
 const itemKey = (repoLabel, item) => `${repoLabel}#${item.number}`;
 const BOT_RE = /\[bot\]$|copilot|dependabot|github-actions/i;
 
-// ---- Notificaciones pendientes de ver: clave -> numero de novedades ----
-// Se guardan en localStorage para que una recarga no las borre. Bajan al abrir la tarjeta.
+// ---- Notificaciones pendientes de ver: clave -> lista de avisos { text, at } ----
+// Se guardan en localStorage para que una recarga no las borre. Se vacian al abrir la tarjeta,
+// y su texto sale arriba en la ventana ("Novedades desde la ultima vez").
 
 const UNSEEN_PREF = 'klawmo.ghUnseen';
 const unseen = new Map();
-try { for (const [k, n] of JSON.parse(localStorage.getItem(UNSEEN_PREF) || '[]')) unseen.set(k, n); } catch { /* sin guardar */ }
+try {
+  for (const [k, v] of JSON.parse(localStorage.getItem(UNSEEN_PREF) || '[]')) {
+    // versiones anteriores guardaban solo cuantas habia: se conservan sin texto
+    unseen.set(k, Array.isArray(v) ? v : Array.from({ length: Number(v) || 0 }, () => ({ text: 'Novedad', at: null })));
+  }
+} catch { /* sin guardar */ }
 
 function saveUnseen() {
   try { localStorage.setItem(UNSEEN_PREF, JSON.stringify([...unseen])); } catch { /* solo esta sesion */ }
+}
+
+// ---- Foto de cada tarjeta la ultima vez que la abriste ----
+// Al abrirla se compara con ella para decirte exactamente que ha cambiado: titulo,
+// descripcion, etiquetas, estado de review, checks... y que comentarios son nuevos. Para las
+// que nunca has abierto, la foto es la de cuando klawMo las vio por primera vez.
+
+const SNAPSHOTS_PREF = 'klawmo.ghSnapshots';
+const snapshots = new Map();
+try { for (const [k, v] of JSON.parse(localStorage.getItem(SNAPSHOTS_PREF) || '[]')) snapshots.set(k, v); } catch { /* sin guardar */ }
+
+function saveSnapshots() {
+  try { localStorage.setItem(SNAPSHOTS_PREF, JSON.stringify([...snapshots])); } catch { /* solo esta sesion */ }
+}
+
+// hash corto del texto (djb2): basta para saber si la descripcion ha cambiado sin guardarla
+function textHash(text) {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return h;
+}
+
+function snapshotOf(item, at = Date.now(), opened = false) {
+  return {
+    at,
+    opened, // false = foto de cuando klawMo la vio por primera vez (nunca la has abierto)
+    title: item.title,
+    bodyHash: textHash(item.body || ''),
+    labels: item.labels,
+    reviewState: item.review?.state || null,
+    isDraft: !!item.isDraft,
+    checksFailed: item.checks?.failed || 0,
+    threadsOpen: (item.threads || []).filter((t) => !t.resolved).length,
+  };
 }
 
 function markSeen(key) {
@@ -1498,7 +1722,6 @@ function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
     if (item.isDraft) pills.push('<span class="gh-pill gray">borrador</span>');
-    if (item.reReview) pills.push('<span class="gh-pill rereview" title="Ya la revisaste y te piden que vuelvas a mirarla">↻ re-review</span>');
     pills.push(reviewPill(item));
     if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill gray" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
     pills.push(checksPill(item.checks));
@@ -1550,13 +1773,24 @@ function pinButtons(key) {
   return `<span class="gh-card-actions">${btn('top', '📌', 'Quitar de arriba', 'Fijar arriba')}${btn('bottom', '⤓', 'Sacar del final', 'Mandar al final')}</span>`;
 }
 
+// Franja de "te toca": re-review (ya la revisaste y te han vuelto a pedir review). Es un
+// estado de la tarjeta, no un aviso: sin rojo, sin contador, sin animacion.
+const MY_LAST_REVIEW = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' };
+function turnBand(item) {
+  const why = MY_LAST_REVIEW[item.myReview];
+  return `<div class="gh-turn-band" title="Ya la revisaste y te han vuelto a pedir review">↻ Te toca revisarla de nuevo${why ? ` <span>· ${why}</span>` : ''}</div>`;
+}
+
 function renderCard(key, item) {
-  const n = unseen.get(key);
+  const news = unseen.get(key) || [];
+  const n = news.length;
+  const newsTitle = news.map((e) => `• ${e.text}`).join('\n');
   const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
   const pin = pins.get(key) === 'top' ? ' pinned' : pins.get(key) === 'bottom' ? ' sunk' : '';
   return `
-    <div class="gh-card${color}${pin}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
-      ${n ? `<span class="gh-notif" title="${n} novedad(es) desde la última vez que la abriste">${n > 9 ? '9+' : n}</span>` : ''}
+    <div class="gh-card${color}${pin}${item.reReview ? ' turn' : ''}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
+      ${n ? `<span class="gh-notif" title="${escapeHtml(newsTitle)}">${n > 9 ? '9+' : n}</span>` : ''}
+      ${item.reReview ? turnBand(item) : ''}
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
@@ -1634,7 +1868,12 @@ function renderColumn(repo, { key, title, empty }) {
   // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
   const sorted = [...section.items].sort((a, b) => rank(a) - rank(b));
   for (const item of sorted) githubItems.set(itemKey(repo.repoLabel, item), item);
-  const cards = columnCards(repo, sorted);
+  // En "Revisadas por mi", las re-reviews van arriba en su propio tramo: te toca a ti
+  const turn = sorted.filter((i) => i.reReview);
+  const cards = turn.length === 0
+    ? columnCards(repo, sorted)
+    : `<div class="gh-col-divider turn">↻ Te toca revisar</div>${columnCards(repo, turn)}`
+      + (turn.length < sorted.length ? `<div class="gh-col-divider">Esperando a otros</div>${columnCards(repo, sorted.filter((i) => !i.reReview))}` : '');
   const error = section.error ? `<div class="gh-error">No se pudo cargar del todo: ${escapeHtml(section.error)}</div>` : '';
   return `
     <section class="gh-col">
@@ -1674,13 +1913,42 @@ function renderGithubStatus() {
   const status = document.getElementById('ghStatus');
   status.innerHTML = githubRefreshError && githubLoadedAt
     ? `<span style="color: var(--red)" title="${escapeHtml(githubRefreshError)}">⚠ no se pudo actualizar; mostrando lo de hace ${formatAgo(githubLoadedAt)}</span>`
-    : '';
+    : demoNote ? `<span class="demo-note">🧪 ${escapeHtml(demoNote)}</span>` : '';
+}
+
+// ---- Modo demo (?demo=rereview) ----
+// Para ver casos dificiles de reproducir: simula, solo en este navegador y sobre los datos ya
+// recibidos, que te han vuelto a pedir review de una PR en la que pediste cambios. No toca
+// GitHub ni el servidor; se quita quitando el parametro de la URL.
+const DEMO = new URLSearchParams(location.search).get('demo');
+let demoNote = '';
+
+function applyDemo(data) {
+  if (DEMO !== 'rereview') return;
+  const notes = [];
+  for (const repo of data) {
+    let pr = repo.reviewed.items.find((p) => !p.reReview);
+    if (!pr && repo.reviewRequested.items.length) {
+      pr = repo.reviewRequested.items.shift();
+      repo.reviewed.items.push(pr);
+    }
+    if (!pr) continue;
+    Object.assign(pr, {
+      reReview: true,
+      myReview: 'CHANGES_REQUESTED',
+      review: { state: 'changes', approvals: 0 },
+      reviewDecision: 'CHANGES_REQUESTED',
+    });
+    repo.reviewed.items = [pr, ...repo.reviewed.items.filter((p) => p !== pr)];
+    notes.push(`#${pr.number}`);
+  }
+  demoNote = notes.length ? `Demo: re-review simulada en ${notes.join(', ')} (quita ?demo de la URL para volver)` : 'Demo: no hay PRs revisadas con las que simular';
 }
 
 // El contador de la pestaña (y del titulo del navegador) son las novedades sin ver: baja
 // en cuanto abres la tarjeta que la tenia.
 function updateRepoBadge() {
-  const count = [...unseen.values()].reduce((a, b) => a + b, 0);
+  const count = [...unseen.values()].reduce((sum, list) => sum + list.length, 0);
   const badge = document.getElementById('repoBadge');
   badge.hidden = count === 0;
   badge.textContent = count > 99 ? '99+' : count;
@@ -1713,13 +1981,17 @@ function diffGithub(prev, next) {
 
     const wasIn = (section, item) => (before[section]?.items || []).some((i) => i.number === item.number);
     for (const item of repo.reviewRequested.items) {
-      if (wasIn('reviewRequested', item)) continue;
-      if (item.reReview) {
-        const why = item.myReview === 'CHANGES_REQUESTED' ? ' (habías pedido cambios)' : '';
-        add('review', item, `${item.author} te pide que vuelvas a revisar${why}`);
-      } else {
-        add('review', item, `${item.author} te pide review`);
-      }
+      if (!wasIn('reviewRequested', item)) add('review', item, `${item.author} te pide review`);
+    }
+    // re-reviews: viven en "Revisadas por mi" con reReview; se avisa cuando pasan a estarlo
+    // (antes vivian en "Me piden review": tambien cuenta como ya avisada)
+    for (const item of repo.reviewed.items) {
+      if (!item.reReview) continue;
+      const alreadyTurn = (before.reviewed?.items || []).some((i) => i.number === item.number && i.reReview)
+        || wasIn('reviewRequested', item);
+      if (alreadyTurn) continue;
+      const why = item.myReview === 'CHANGES_REQUESTED' ? ' (habías pedido cambios)' : '';
+      add('review', item, `${item.author} te pide que vuelvas a revisar${why}`);
     }
     for (const item of repo.assigned.items) {
       if (!wasIn('assigned', item)) add('assigned', item, 'Te la han asignado');
@@ -1740,7 +2012,8 @@ function diffGithub(prev, next) {
       return map;
     };
     // de "Me piden review" solo interesa cuando llegan (aviso de arriba), no su actividad
-    const requested = new Set(repo.reviewRequested.items.map((i) => i.number));
+    // (tambien las re-reviews: siguen siendo peticiones de review, aunque vivan en otra columna)
+    const requested = new Set([...repo.reviewRequested.items, ...repo.reviewed.items.filter((i) => i.reReview)].map((i) => i.number));
     const oldActivity = activityOf(before);
     for (const [k, item] of activityOf(repo)) {
       if (requested.has(item.number)) continue;
@@ -1836,7 +2109,7 @@ function announce(events) {
   let changed = false;
   for (const ev of events) {
     if (!ev.onBoard) continue;
-    unseen.set(ev.key, (unseen.get(ev.key) || 0) + 1);
+    unseen.set(ev.key, [...(unseen.get(ev.key) || []), { text: ev.text, at: Date.now() }]);
     changed = true;
   }
   if (changed) saveUnseen();
@@ -1880,10 +2153,12 @@ function refreshNow() {
 }
 
 async function fetchGithub(force) {
+  const previousLoadAt = githubLoadedAt;
   try {
     const res = await fetch(force ? '/api/github?force=1' : '/api/github');
     if (!res.ok) throw new Error(String(res.status));
     const next = await res.json();
+    applyDemo(next);
     // la primera carga solo sirve de referencia: no se avisa de lo que ya habia
     const events = githubData ? diffGithub(githubData, next) : [];
     githubData = next;
@@ -1903,6 +2178,21 @@ async function fetchGithub(force) {
   let pruned = false;
   for (const key of unseen.keys()) if (!githubItems.has(key)) { unseen.delete(key); pruned = true; }
   if (pruned) saveUnseen();
+  // foto de referencia para lo que aparece por primera vez. Se fecha en la carga anterior, para
+  // que lo ocurrido entre esa carga y esta (lo que ha provocado el aviso) cuente como nuevo.
+  let snapsChanged = false;
+  for (const [key, item] of githubItems) {
+    if (snapshots.has(key)) continue;
+    snapshots.set(key, snapshotOf(item, previousLoadAt || Date.now()));
+    snapsChanged = true;
+  }
+  // y fuera las de lo que ya no esta en el tablero, pero solo si la carga fue completa: un
+  // fallo de red puntual en una columna no debe hacer perder las fotos de sus tarjetas
+  const complete = githubData.every((repo) => GH_COLUMNS.every(({ key }) => !repo[key].error));
+  if (complete) {
+    for (const key of snapshots.keys()) if (!githubItems.has(key)) { snapshots.delete(key); snapsChanged = true; }
+  }
+  if (snapsChanged) saveSnapshots();
   updateRepoBadge();
   // si la ventana esta abierta, se refresca con los datos nuevos
   if (modalKey && githubItems.has(modalKey)) openModal(modalKey, { refresh: true });
@@ -1992,57 +2282,221 @@ function renderMeta(item) {
   return `<dl class="gh-meta">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
 }
 
-const EVENT_VERBS = {
-  APPROVED: { text: 'aprobó', cls: 'ev-approved', pill: '<span class="gh-pill green">✓ aprobada</span>' },
-  CHANGES_REQUESTED: { text: 'pidió cambios', cls: 'ev-changes', pill: '<span class="gh-pill red">✗ cambios pedidos</span>' },
-  COMMENTED: { text: 'revisó y comentó', cls: '', pill: '' },
-  DISMISSED: { text: 'hizo una review (descartada)', cls: '', pill: '' },
-};
+// ---- Conversacion: una sola linea de tiempo ----
 
-function renderEvent(ev) {
-  const verb = ev.type === 'review' ? (EVENT_VERBS[ev.state] || { text: 'revisó', cls: '', pill: '' }) : { text: 'comentó', cls: '', pill: '' };
-  const bot = BOT_RE.test(ev.author) ? ' ev-bot' : '';
-  const body = ev.html && ev.html.trim() ? md(ev.html) : '';
+const REVIEW_LINES = {
+  APPROVED: { verb: '<span class="tl-verb-approved">aprobó los cambios</span>', cls: 'approved', icon: '✓' },
+  CHANGES_REQUESTED: { verb: '<span class="tl-verb-changes">pidió cambios</span>', cls: 'changes', icon: '✗' },
+  COMMENTED: { verb: 'revisó y comentó', cls: 'commented', icon: '💬' },
+  DISMISSED: { verb: 'hizo una review (descartada)', cls: 'commented', icon: '–' },
+};
+const NEW_TAG = '<span class="gh-new-tag">NUEVO</span>';
+
+// Un comentario/review es "nuevo" si es de otra persona y posterior a la foto de la ultima vez
+// que abriste la tarjeta. ctx = { since: foto anterior, me } (null: no hay con que comparar).
+function isNewEvent(ev, ctx) {
+  return !!(ctx?.since && ev.at && Date.parse(ev.at) > ctx.since.at && ev.author !== ctx.me);
+}
+
+const hasHtml = (html) => !!(html && html.trim());
+
+// Avatar de GitHub con la inicial debajo: si la imagen no carga, se queda la inicial.
+function avatarHtml(login, url, size = 'lg') {
+  const initial = escapeHtml((login || '?').slice(0, 1).toUpperCase());
+  const img = url && /^https:\/\//.test(url)
+    ? `<img src="${escapeHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+    : '';
+  return `<span class="av ${size}" title="${escapeHtml(login || '?')}">${initial}${img}</span>`;
+}
+
+function whenHtml(at) {
+  return `<span class="when" title="${escapeHtml(formatAbsolute(Date.parse(at)))}">hace ${formatAgo(Date.parse(at))}</span>`;
+}
+
+function linkHtml(url) {
+  return url ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" title="Ver en GitHub">↗</a>` : '';
+}
+
+function renderDiff(diff) {
+  if (!diff) return '';
+  const cls = (line) => (line.startsWith('+') ? 'add' : line.startsWith('-') ? 'del' : 'ctx');
+  return `<pre class="th-diff">${diff.split('\n').map((l) => `<span class="${cls(l)}">${escapeHtml(l) || ' '}</span>`).join('')}</pre>`;
+}
+
+function renderThreadComment(c, ctx) {
+  const isNew = isNewEvent(c, ctx);
   return `
-    <div class="gh-event ${verb.cls}${bot}">
-      <div class="gh-event-head">
-        <b>${escapeHtml(ev.author)}</b> ${verb.text} ${verb.pill}
-        <span class="ago" title="${escapeHtml(formatAbsolute(Date.parse(ev.at)))}">hace ${formatAgo(Date.parse(ev.at))}</span>
-        ${ev.url ? `<a href="${escapeHtml(ev.url)}" target="_blank" rel="noopener noreferrer" title="Ver en GitHub">↗</a>` : ''}
-      </div>
-      ${body}
+    <div class="th-c${isNew ? ' is-new' : ''}${(c.bot || BOT_RE.test(c.author)) ? ' bot' : ''}">
+      <div class="th-c-head">${avatarHtml(c.author, c.avatar, 'sm')}${isNew ? NEW_TAG : ''}<b>${escapeHtml(c.author)}</b>${whenHtml(c.at)}${linkHtml(c.url)}</div>
+      ${hasHtml(c.html) ? md(c.html) : ''}
     </div>`;
 }
 
-function renderThreads(threads) {
-  if (!threads || threads.length === 0) return '';
-  // primero los pendientes; los resueltos salen plegados
-  const sorted = [...threads].sort((a, b) => Number(a.resolved) - Number(b.resolved));
-  const pending = threads.filter((t) => !t.resolved).length;
+// Un hilo de comentarios en el codigo: fichero y linea, el trozo de diff comentado, el
+// comentario que lo abrio y sus respuestas colgando de el. Los resueltos salen plegados
+// (salvo que tengan algo nuevo).
+function renderThread(t, ctx) {
+  const hasNew = t.comments.some((c) => isNewEvent(c, ctx));
+  const [root, ...replies] = t.comments;
+  const open = !t.resolved || hasNew;
   return `
-    <div class="gh-section-h">Comentarios en el código · ${pending} sin resolver de ${threads.length}</div>
-    ${sorted.map((t) => `
-      <details class="gh-thread" ${t.resolved ? '' : 'open'}>
-        <summary>
-          <code>${escapeHtml(t.path)}${t.line ? `:${t.line}` : ''}</code>
-          ${t.resolved ? '<span class="gh-pill green">resuelto</span>' : '<span class="gh-pill amber">sin resolver</span>'}
-          ${t.outdated ? '<span class="gh-pill gray">desactualizado</span>' : ''}
-          <span class="ago" style="margin-left:auto">${t.comments.length} comentario(s)</span>
-        </summary>
-        ${t.comments.map((c) => renderEvent({ ...c, type: 'comment' })).join('')}
-      </details>`).join('')}`;
+    <details class="th${t.resolved ? ' resolved' : ''}${hasNew ? ' has-new' : ''}" ${open ? 'open' : ''}>
+      <summary>
+        ${hasNew ? NEW_TAG : ''}
+        <span class="th-path">${escapeHtml(t.path)}${t.line ? `<span class="ln">:${t.line}</span>` : ''}</span>
+        ${t.resolved ? '<span class="gh-pill green">✓ resuelto</span>' : '<span class="gh-pill amber">sin resolver</span>'}
+        ${t.outdated ? '<span class="gh-pill gray">desactualizado</span>' : ''}
+        <span class="th-count">💬 ${t.comments.length}</span>
+      </summary>
+      ${renderDiff(t.diff)}
+      <div class="th-body">
+        ${root ? renderThreadComment(root, ctx) : ''}
+        ${replies.length ? `<div class="th-replies">${replies.map((c) => `<div class="th-reply">${renderThreadComment(c, ctx)}</div>`).join('')}</div>` : ''}
+      </div>
+    </details>`;
 }
 
-function renderConversation(item) {
+function renderThreadList(threads, ctx) {
+  // pendientes primero; dentro, en el orden en que se abrieron
+  const sorted = [...threads].sort((a, b) => Number(a.resolved) - Number(b.resolved));
+  return `<div class="tl-threads">${sorted.map((t) => `<div class="tl-thread-item">${renderThread(t, ctx)}</div>`).join('')}</div>`;
+}
+
+function renderTimelineComment(ev, ctx) {
+  const isNew = isNewEvent(ev, ctx);
+  return `
+    <div class="tl-item${(ev.bot || BOT_RE.test(ev.author)) ? ' bot' : ''}">
+      <div class="tl-node">${avatarHtml(ev.author, ev.avatar)}</div>
+      <div class="tl-card${isNew ? ' is-new' : ''}">
+        <div class="tl-head">${isNew ? NEW_TAG : ''}<b>${escapeHtml(ev.author)}</b> comentó ${whenHtml(ev.at)}${linkHtml(ev.url)}</div>
+        ${hasHtml(ev.html) ? md(ev.html) : ''}
+      </div>
+    </div>`;
+}
+
+function renderTimelineReview(ev, threads, ctx) {
+  const v = REVIEW_LINES[ev.state] || { verb: 'revisó', cls: 'commented', icon: '•' };
+  const isNew = isNewEvent(ev, ctx);
+  const body = hasHtml(ev.html);
+  // una review sin texto que solo envuelve comentarios en el codigo
+  const verb = ev.state === 'COMMENTED' && !body
+    ? `comentó en el código <span class="ago">(${threads.length} hilo${threads.length > 1 ? 's' : ''})</span>`
+    : v.verb;
+  return `
+    <div class="tl-item st-${v.cls}${(ev.bot || BOT_RE.test(ev.author)) ? ' bot' : ''}">
+      <div class="tl-node">${avatarHtml(ev.author, ev.avatar)}<span class="tl-badge ${v.cls}">${v.icon}</span></div>
+      <div class="tl-line${isNew && !body ? ' is-new' : ''}">${isNew ? NEW_TAG : ''}<b>${escapeHtml(ev.author)}</b> ${verb} ${whenHtml(ev.at)}${linkHtml(ev.url)}</div>
+      ${body ? `<div class="tl-card${isNew ? ' is-new' : ''}">${md(ev.html)}</div>` : ''}
+      ${threads.length ? renderThreadList(threads, ctx) : ''}
+    </div>`;
+}
+
+// Hilo cuya review no esta entre las que tenemos (p. ej. muy antigua): va suelto en su fecha
+function renderOrphanThread(t, ctx) {
+  const root = t.comments[0] || {};
+  return `
+    <div class="tl-item${(root.bot || BOT_RE.test(root.author || '')) ? ' bot' : ''}">
+      <div class="tl-node">${avatarHtml(root.author, root.avatar)}<span class="tl-badge commented">💬</span></div>
+      ${renderThread(t, ctx)}
+    </div>`;
+}
+
+function renderConversation(item, ctx) {
   if (!item.timeline) return '<div class="gh-section-h">Conversación</div><p class="ago">No se pudo cargar la conversación. Ábrela en GitHub.</p>';
-  const timeline = item.timeline.length
-    ? item.timeline.map(renderEvent).join('')
-    : '<p class="ago">Sin comentarios todavía.</p>';
-  return `<div class="gh-section-h">Conversación · ${item.timeline.length}</div>${timeline}${renderThreads(item.threads)}`;
+  const threads = item.threads || [];
+  const reviewIds = new Set(item.timeline.filter((e) => e.type === 'review').map((e) => e.id));
+  const byReview = new Map();
+  const orphans = [];
+  for (const t of threads) {
+    if (t.reviewId && reviewIds.has(t.reviewId)) {
+      if (!byReview.has(t.reviewId)) byReview.set(t.reviewId, []);
+      byReview.get(t.reviewId).push(t);
+    } else {
+      orphans.push(t);
+    }
+  }
+
+  const entries = [];
+  for (const ev of item.timeline) {
+    if (ev.type === 'comment') {
+      entries.push({ at: ev.at, html: renderTimelineComment(ev, ctx) });
+    } else {
+      const own = byReview.get(ev.id) || [];
+      if (ev.state === 'COMMENTED' && !hasHtml(ev.html) && own.length === 0) continue; // envoltorio vacio
+      entries.push({ at: ev.at, html: renderTimelineReview(ev, own, ctx) });
+    }
+  }
+  for (const t of orphans) entries.push({ at: t.comments[0]?.at || '', html: renderOrphanThread(t, ctx) });
+  entries.sort((a, b) => a.at.localeCompare(b.at));
+
+  const totalComments = item.timeline.filter((e) => e.type === 'comment' || hasHtml(e.html)).length
+    + threads.reduce((n, t) => n + t.comments.length, 0);
+  const openThreads = threads.filter((t) => !t.resolved).length;
+  const summary = `💬 ${totalComments}${threads.length ? ` · 🧵 ${openThreads} sin resolver de ${threads.length}` : ''}`;
+  return `
+    <div class="gh-section-h">Conversación <span class="gh-conv-summary">${summary}</span></div>
+    ${entries.length ? `<div class="tl">${entries.map((e) => e.html).join('')}</div>` : '<p class="ago">Sin comentarios todavía.</p>'}`;
+}
+
+const REVIEW_STATE_LABEL = { approved: 'aprobada', commented: 'comentada', changes: 'cambios pedidos' };
+
+// Que ha cambiado respecto a la foto: lista de frases (HTML) para el recuadro de novedades.
+function describeChanges(item, ctx) {
+  const lines = [];
+  const before = ctx.since;
+  if (before) {
+    if (before.title !== item.title) {
+      lines.push(`Título cambiado: <s>${escapeHtml(before.title)}</s> → <b>${escapeHtml(item.title)}</b>`);
+    }
+    if (before.bodyHash !== textHash(item.body || '')) lines.push('La <b>descripción</b> ha cambiado');
+    const added = item.labels.filter((l) => !before.labels.includes(l));
+    const removed = before.labels.filter((l) => !item.labels.includes(l));
+    if (added.length) lines.push(`Etiqueta${added.length > 1 ? 's' : ''} añadida${added.length > 1 ? 's' : ''}: ${added.map((l) => `<span class="chip">${escapeHtml(l)}</span>`).join(' ')}`);
+    if (removed.length) lines.push(`Etiqueta${removed.length > 1 ? 's' : ''} quitada${removed.length > 1 ? 's' : ''}: ${removed.map((l) => `<span class="chip"><s>${escapeHtml(l)}</s></span>`).join(' ')}`);
+    if (item.kind === 'pr') {
+      const now = item.review?.state || null;
+      if (before.reviewState !== now) {
+        lines.push(`Review: ${REVIEW_STATE_LABEL[before.reviewState] || 'sin reviews'} → <b>${REVIEW_STATE_LABEL[now] || 'sin reviews'}</b>`);
+      }
+      if (before.isDraft && !item.isDraft) lines.push('Ya <b>no es borrador</b>: lista para revisar');
+      if (!before.isDraft && item.isDraft) lines.push('Ha vuelto a <b>borrador</b>');
+      const failed = item.checks?.failed || 0;
+      if (before.checksFailed !== failed) {
+        lines.push(failed ? `Checks: ahora <b>fallan ${failed}</b> (antes ${before.checksFailed})` : 'Checks: <b>ya pasan todos</b>');
+      }
+      const open = (item.threads || []).filter((t) => !t.resolved).length;
+      if (before.threadsOpen !== open) lines.push(`Hilos en el código sin resolver: ${before.threadsOpen} → <b>${open}</b>`);
+    }
+    const fresh = [...(item.timeline || []), ...(item.threads || []).flatMap((t) => t.comments)].filter((ev) => isNewEvent(ev, ctx));
+    if (fresh.length) {
+      const authors = [...new Set(fresh.map((ev) => ev.author))];
+      lines.push(`<b>${fresh.length} comentario${fresh.length > 1 ? 's' : ''} nuevo${fresh.length > 1 ? 's' : ''}</b> de ${authors.map(escapeHtml).join(', ')} <button class="gh-icon-btn gh-jump" type="button">↓ Ir al primero</button>`);
+    }
+  }
+  return lines;
+}
+
+function renderNews(item, ctx) {
+  const notices = ctx.events.map((e) => `<b>${escapeHtml(e.text)}</b>${e.at ? ` <span class="ago">(hace ${formatAgo(e.at)})</span>` : ''}`);
+  const changes = describeChanges(item, ctx);
+  if (notices.length === 0 && changes.length === 0) return '';
+  const since = !ctx.since ? ''
+    : ctx.since.opened ? ` <span class="ago">(la abriste hace ${formatAgo(ctx.since.at)})</span>`
+    : ` <span class="ago">(nunca la habías abierto; klawMo la vio por primera vez hace ${formatAgo(ctx.since.at)})</span>`;
+  return `
+    <div class="gh-news">
+      <div class="gh-news-title">🆕 Novedades${ctx.since?.opened ? ' desde la última vez' : ''}${since}</div>
+      <ul>${[...notices, ...changes].map((l) => `<li>${l}</li>`).join('')}</ul>
+    </div>`;
 }
 
 let modalKey = null;
 let modalReturnFocus = null;
+let modalCtx = null; // { since, events, me }: con que comparar mientras la ventana siga abierta
+
+function repoLabelOfKey(key) {
+  return key.slice(0, key.lastIndexOf('#'));
+}
 
 function openModal(key, { refresh = false } = {}) {
   const item = githubItems.get(key);
@@ -2050,14 +2504,22 @@ function openModal(key, { refresh = false } = {}) {
   const modal = document.getElementById('ghModal');
   const scroller = document.getElementById('ghModalBody');
   const scrollTop = scroller.scrollTop;
-  if (!refresh) modalReturnFocus = document.activeElement;
+  if (!refresh) {
+    modalReturnFocus = document.activeElement;
+    // la foto y los avisos de ANTES de abrirla: es lo que se compara y se ensena como novedad
+    const repo = (githubData || []).find((r) => r.repoLabel === repoLabelOfKey(key));
+    modalCtx = { since: snapshots.get(key) || null, events: unseen.get(key) || [], me: repo?.me || null };
+  }
   modalKey = key;
   markSeen(key);
+  // la estas viendo: la proxima vez se comparara con como esta ahora
+  snapshots.set(key, snapshotOf(item, Date.now(), true));
+  saveSnapshots();
 
   document.getElementById('ghModalTitle').innerHTML =
     `${kindTag(item)} ${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
   document.getElementById('ghModalLink').href = item.url;
-  scroller.innerHTML = renderMeta(item) + renderBody(item) + renderConversation(item);
+  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + renderBody(item) + renderConversation(item, modalCtx);
 
   if (modal.hidden) {
     modal.hidden = false;
@@ -2073,11 +2535,23 @@ function closeModal() {
   document.getElementById('ghModal').hidden = true;
   document.body.classList.remove('modal-open');
   modalKey = null;
+  modalCtx = null;
   modalReturnFocus?.focus?.();
 }
 
 document.getElementById('ghModal').addEventListener('click', (e) => {
-  if (e.target.closest('[data-close]')) closeModal();
+  if (e.target.closest('[data-close]')) { closeModal(); return; }
+  if (e.target.closest('.gh-jump')) {
+    // "↓ Ir al primero": baja al primer comentario nuevo y lo resalta un momento
+    const first = document.querySelector('#ghModalBody .is-new');
+    if (first) {
+      first.closest('details')?.setAttribute('open', '');
+      first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      first.classList.remove('flash');
+      void first.offsetWidth;
+      first.classList.add('flash');
+    }
+  }
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && modalKey) closeModal();
@@ -2119,12 +2593,19 @@ setInterval(refresh, 2000);
 // sin React ni OGL. Mismo shader; parametros de la URL elegida (colores, pixelFilter 2000,
 // sin raton) y spinSpeed bajado de 7 a 2 para que se mueva despacio.
 (function balatroBackground() {
+  // colores del remolino por tema: [base, remolino, intermedio]
+  const BG_THEMES = {
+    azul: ['#0e1032', '#164e73', '#12373d'],
+    amarillo: ['#0a0a0a', '#6e5600', '#1c1b17'],
+  };
+  const themeColors = () => BG_THEMES[document.documentElement.dataset.theme] || BG_THEMES.azul;
+  const [color1, color2, color3] = themeColors();
   const BG = {
     spinRotation: -2.0,
     spinSpeed: 2.0,
-    color1: '#0e1032',
-    color2: '#164e73',
-    color3: '#12373d',
+    color1,
+    color2,
+    color3,
     contrast: 3.5,
     lighting: 0.4,
     spinAmount: 0.25,
@@ -2257,9 +2738,17 @@ setInterval(refresh, 2000);
   gl.uniform1f(u('uSpinRotation'), BG.spinRotation);
   gl.uniform1f(u('uSpinSpeed'), BG.spinSpeed);
   gl.uniform2f(u('uOffset'), 0, 0);
-  gl.uniform4fv(u('uColor1'), hexToVec4(BG.color1));
-  gl.uniform4fv(u('uColor2'), hexToVec4(BG.color2));
-  gl.uniform4fv(u('uColor3'), hexToVec4(BG.color3));
+  function setColors([c1, c2, c3]) {
+    gl.uniform4fv(u('uColor1'), hexToVec4(c1));
+    gl.uniform4fv(u('uColor2'), hexToVec4(c2));
+    gl.uniform4fv(u('uColor3'), hexToVec4(c3));
+  }
+  setColors([BG.color1, BG.color2, BG.color3]);
+  // el boton de tema llama a esto tras cambiar data-theme: el fondo cambia sin recargar
+  window.applyBackgroundTheme = () => {
+    setColors(themeColors());
+    if (reduceMotion) draw(0); // con "reducir movimiento" no hay bucle que lo repinte
+  };
   gl.uniform1f(u('uContrast'), BG.contrast);
   gl.uniform1f(u('uLighting'), BG.lighting);
   gl.uniform1f(u('uSpinAmount'), BG.spinAmount);
