@@ -32,6 +32,11 @@
     --grad-c: #2dd4bf;
     --grad-c-rgb: 45,212,191;
     --link: #6ea8fe;
+    --md-text: #d1d7e0;
+    --code-inline-bg: rgba(110,118,129,0.25);
+    --code-block-bg: #0d1117;
+    --diff-ctx: #8b949e;
+    --badge-neutral: #9aa3b5;
     --green: #34d399;
     --gray: #5b6472;
     --red: #f87171;
@@ -440,6 +445,7 @@
   .gh-pill.red { color: var(--red); }
   .gh-pill.green { color: var(--green); }
   .gh-pill.gray { color: var(--gray); }
+  .gh-pill.draft { color: var(--muted); border: 1px dashed var(--border-strong); border-radius: 999px; padding: 0 7px; }
   .gh-pill.amber { color: #fbbf24; }
   .gh-pill.rereview { color: #c4b5fd; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45); border-radius: 999px; padding: 0 7px; }
 
@@ -611,7 +617,7 @@
   .tl-badge { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 800; color: #0b0d12; box-shadow: 0 0 0 2px var(--panel); }
   .tl-badge.approved { background: var(--green); }
   .tl-badge.changes { background: var(--red); }
-  .tl-badge.commented { background: #9aa3b5; }
+  .tl-badge.commented { background: var(--badge-neutral); }
 
   .tl-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
   .tl-head, .tl-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
@@ -645,11 +651,11 @@
   .th-path .ln { color: var(--muted); }
   .th-count { margin-left: auto; white-space: nowrap; }
   .th.resolved > summary .th-path { color: var(--muted); }
-  .th-diff { margin: 0; padding: 6px 0; background: #0d1117; border-bottom: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
+  .th-diff { margin: 0; padding: 6px 0; background: var(--code-block-bg); border-bottom: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
   .th-diff span { display: block; padding: 0 12px; white-space: pre; }
   .th-diff .add { background: rgba(46,160,67,0.16); color: #aff5b4; }
   .th-diff .del { background: rgba(248,81,73,0.16); color: #ffdcd7; }
-  .th-diff .ctx { color: #8b949e; }
+  .th-diff .ctx { color: var(--diff-ctx); }
   .th-body { padding: 10px 12px 12px; }
   .th-c { padding: 4px 6px; margin: 0 -6px; border-radius: 8px; }
   .th-c-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
@@ -689,7 +695,7 @@
   .gh-icon-btn:hover { color: var(--text); border-color: var(--accent); }
 
   /* ---- Descripcion con el aspecto de GitHub (bodyHTML que devuelve su API) ---- */
-  .md { font-size: 14px; line-height: 1.6; color: #d1d7e0; overflow-wrap: break-word; border-top: 1px solid var(--border); padding-top: 16px; }
+  .md { font-size: 14px; line-height: 1.6; color: var(--md-text); overflow-wrap: break-word; border-top: 1px solid var(--border); padding-top: 16px; }
   .md > :first-child { margin-top: 0; }
   .md h1, .md h2, .md h3, .md h4 { color: var(--text); font-weight: 650; line-height: 1.25; margin: 22px 0 10px; }
   .md h1, .md h2 { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
@@ -699,8 +705,8 @@
   .md li + li { margin-top: 3px; }
   .md a { color: var(--link); text-decoration: none; }
   .md a:hover { text-decoration: underline; }
-  .md code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 85%; background: rgba(110,118,129,0.25); border-radius: 6px; padding: 0.15em 0.4em; }
-  .md pre { background: #0d1117; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+  .md code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 85%; background: var(--code-inline-bg); border-radius: 6px; padding: 0.15em 0.4em; }
+  .md pre { background: var(--code-block-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
   .md pre code { background: none; padding: 0; font-size: 12.5px; }
   .md blockquote { color: var(--muted); border-left: 3px solid var(--border-strong); padding: 0 1em; }
   .md table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
@@ -1721,7 +1727,7 @@ function reviewPill(item) {
 function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
-    if (item.isDraft) pills.push('<span class="gh-pill gray">borrador</span>');
+    if (item.isDraft) pills.push('<span class="gh-pill draft" title="PR en borrador: todavía no está lista para revisar">✏️ borrador</span>');
     pills.push(reviewPill(item));
     if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill gray" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
     pills.push(checksPill(item.checks));
@@ -2260,7 +2266,7 @@ function renderMeta(item) {
   if (item.subIssues) rows.push(['Tasks', `${item.subIssues.completed} de ${item.subIssues.total} completadas`]);
   if (item.kind === 'pr') {
     rows.push(['Rama', `<code>${escapeHtml(item.head)}</code> → <code>${escapeHtml(item.base)}</code>`]);
-    if (item.isDraft) rows.push(['Estado', '<span class="gh-pill gray">borrador</span>']);
+    if (item.isDraft) rows.push(['Estado', '<span class="gh-pill draft">✏️ borrador</span> <span class="ago">(todavía no está lista para revisar)</span>']);
     const decision = REVIEW_DECISIONS[item.reviewDecision];
     rows.push(['Review', reviewPill(item) || (decision ? `<span class="gh-pill ${decision.cls}">${decision.label}</span>` : '<span class="ago">sin reviews</span>')]);
     if (item.reReview) {
@@ -2517,7 +2523,7 @@ function openModal(key, { refresh = false } = {}) {
   saveSnapshots();
 
   document.getElementById('ghModalTitle').innerHTML =
-    `${kindTag(item)} ${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
+    `${kindTag(item)} ${item.isDraft ? '<span title="Borrador">✏️</span> ' : ''}${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
   document.getElementById('ghModalLink').href = item.url;
   scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + renderBody(item) + renderConversation(item, modalCtx);
 
@@ -2596,7 +2602,9 @@ setInterval(refresh, 2000);
   // colores del remolino por tema: [base, remolino, intermedio]
   const BG_THEMES = {
     azul: ['#0e1032', '#164e73', '#12373d'],
-    amarillo: ['#0a0a0a', '#6e5600', '#1c1b17'],
+    // el tercero es la zona de "fusion" entre los otros dos: un amarillo tan oscuro como lo
+    // era el gris anterior (#1c1b17), para que el negro siga dominando
+    amarillo: ['#0a0a0a', '#6e5600', '#302500'],
   };
   const themeColors = () => BG_THEMES[document.documentElement.dataset.theme] || BG_THEMES.azul;
   const [color1, color2, color3] = themeColors();
