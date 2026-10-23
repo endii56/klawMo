@@ -3,11 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './lib/config.mjs';
-import { getSessionSummaries, getSessionDetail, deleteSession } from './lib/sessions.mjs';
+import { getSessionSummaries, getSessionDetail, deleteSession, getReviewActivity } from './lib/sessions.mjs';
 import {
   getAllBranches, getAllBranchPrs, getAllWorktreeSizes, deleteBranch, openBranchFolder, removeWorktreeAndBranch, findRepo,
 } from './lib/branches.mjs';
 import { getGithubOverview } from './lib/github.mjs';
+import { launchReview } from './lib/orca.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const config = loadConfig();
@@ -98,6 +99,37 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, await getGithubOverview(config, { force: url.searchParams.get('force') === '1' }));
     } catch (err) {
       sendJson(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  if (url.pathname === '/api/reviews' && req.method === 'GET') {
+    try {
+      sendJson(res, 200, getReviewActivity(config));
+    } catch (err) {
+      sendJson(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  const reviewMatch = url.pathname.match(/^\/api\/repo\/([^/]+)\/review$/);
+  if (reviewMatch && req.method === 'POST') {
+    const repo = findRepo(config, decodeURIComponent(reviewMatch[1]));
+    if (!repo) {
+      sendJson(res, 404, { error: 'repo no encontrado' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch {
+      sendJson(res, 400, { error: 'JSON invalido' });
+      return;
+    }
+    try {
+      sendJson(res, 200, await launchReview(config, repo, body.pr));
+    } catch (err) {
+      sendJson(res, 400, { error: err.message });
     }
     return;
   }

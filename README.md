@@ -76,7 +76,8 @@ cuatro columnas:
   franja "↻ Te toca revisarla de nuevo · pediste cambios". Es un estado, no un
   aviso; el aviso salta una vez cuando llega. Para verlo sin esperar a que
   pase de verdad: `http://localhost:7878/?demo=rereview` lo simula en tu
-  navegador sobre una de tus PRs revisadas.
+  navegador sobre una de tus PRs revisadas (solo en tu navegador: no toca
+  GitHub).
 - **📌 Asignado a mí**: issues y PRs asignadas, sin repetir tus propias PRs.
 
 La etiqueta de tipo de cada tarjeta es **PR** (azul) o el *tipo de issue* de
@@ -89,6 +90,47 @@ autor, estado, tu última review, checks, comentarios, hilos sin resolver).
 Las PRs se colorean según sus reviews (de personas: no cuentan bots como
 Copilot ni el propio autor): **verde** aprobada, **amarillo** solo comentarios
 (o aprobaciones que aún no bastan), **rojo** cambios pedidos.
+
+**Lanzar una review (🔍 Revisar)**: las tarjetas de "Me piden review" y las
+re-reviews ("↻ Te toca revisar") tienen un botón que abre en **Orca** una
+pestaña nueva en el checkout principal del repo con
+`claude --dangerously-skip-permissions "/review <PR>"` (sin pedir permiso para
+cada comando, como el resto de tus sesiones: si no, la review se queda parada
+en el primero)
+(vía `orca terminal create`; la ruta de `orca.exe` se puede fijar con
+`"orcaCli"` en `config.json`). La skill de review del repo hace el resto
+(worktree, análisis…) y **no envía nada sin tu OK**: el último paso lo das en
+esa pestaña. El navegador solo manda el número de la PR; el servidor lo valida
+y llama a Orca sin pasar por una shell.
+
+**Review en curso**: mientras hay una review de una PR en marcha (lanzada con
+el botón o a mano en cualquier sesión de Claude en WSL de ese repo; no las
+`--headless` del vigilante automático), su tarjeta lleva el **borde girando** y
+una franja con la fase: "🔄 Analizando la review" (el workflow de review está
+trabajando o la sesión escribe) o "⏳ Review lista · esperando tu OK" (más
+lento). Sale de las sesiones de Claude (el mensaje `/review <PR>`, la carpeta
+de la skill para saber el repo) y del estado del workflow
+(`<sesión>/workflows/*.json`). Deja de girar en cuanto GitHub tiene una review
+tuya posterior al `/review`, o en cuanto **cierras la sesión**: Claude Code
+lleva un registro de sesiones vivas en `~/.claude/sessions/<pid>.json` y se
+comprueba que ese proceso siga existiendo en WSL (`/proc/<pid>`, comparando
+su arranque para no confundirlo con otro proceso que reutilice el pid). Una
+sesión viva y parada sí te está esperando. Para verlo sin lanzar nada:
+`?demo=reviewing`.
+
+**PRs bloqueadas**: si una PR cierra alguna issue (task, concern, bug, use
+case… las enlazadas con "Fixes #N") cuyo **Status en el tablero de Projects es
+"Blocked"**, o cuyo **padre** lo está (p. ej. el use case de la task), la
+tarjeta lleva arriba una franja roja con rayas: "⛔ Bloqueada · #N" (al pasar
+el ratón dice qué issue es y si es el padre). En la ventana de detalle, la fila
+"Issue enlazada" muestra cada issue con su tipo y su Status, y debajo su padre.
+
+**PRs de issues cerradas**: si la issue que cierra la PR, o su padre, ya está
+**cerrada**, la tarjeta lleva una franja neutra ("🔒 Use case cerrado · #N",
+"🔒 Task cerrada · #N") y baja **sola** al final de su columna, por debajo
+incluso de las que hayas mandado tú al final, pero sin su aspecto (no se
+atenúa ni marca el ⤓). Si la fijas arriba, manda lo tuyo. Para verlo sin esperar a que pase:
+`?demo=blocked` (se puede combinar: `?demo=rereview,blocked`).
 
 **Use cases y sus tasks**: las tasks que son *sub-issues* de un use case salen
 apiladas bajo él, unidas por un hilo morado (soporta varias tasks por use

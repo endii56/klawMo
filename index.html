@@ -539,7 +539,107 @@
     border-radius: 8px 8px 0 0;
   }
   .gh-turn-band span { color: var(--muted); font-weight: 500; }
+  /* si la tarjeta lleva las dos franjas, la de "te toca" ya no va pegada al borde de arriba */
+  .gh-blocked-band + .gh-turn-band { margin-top: -2px; border-radius: 0; }
+
+  /* Bloqueada: franja roja con rayas tipo cinta de obra (color fijo, igual en todos los temas:
+     tiene significado propio) */
+  .gh-card.blocked { border-top-color: rgba(239,68,68,0.6); border-right-color: rgba(239,68,68,0.3); border-bottom-color: rgba(239,68,68,0.3); }
+  .gh-blocked-band {
+    margin: -9px -11px 2px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #fecaca;
+    background:
+      repeating-linear-gradient(135deg, rgba(239,68,68,0.22) 0 8px, rgba(239,68,68,0.1) 8px 16px);
+    border-bottom: 1px solid rgba(239,68,68,0.45);
+    border-radius: 8px 8px 0 0;
+  }
+  .gh-blocked-band span { font-weight: 500; color: #fca5a5; }
+  .gh-linked-parent { margin: 4px 0 0 14px; color: var(--muted); }
+
+  /* Cerrada: la issue de la PR (o su padre) ya esta cerrada. Neutra: no es un problema, solo
+     que la PR probablemente sobra. Igual en todos los temas. */
+  .gh-closed-band {
+    margin: -9px -11px 2px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #d4d4d8;
+    background: rgba(161,161,170,0.14);
+    border-bottom: 1px solid rgba(161,161,170,0.3);
+    border-radius: 8px 8px 0 0;
+  }
+  .gh-closed-band span { font-weight: 500; color: #a1a1aa; }
+  .gh-blocked-band + .gh-closed-band, .gh-closed-band + .gh-turn-band { margin-top: -2px; border-radius: 0; }
+  .gh-pill.closed-state { color: #d4d4d8; background: rgba(161,161,170,0.16); border: 1px solid rgba(161,161,170,0.35); border-radius: 999px; padding: 0 7px; }
+  .gh-pill.blocked-status { color: #fecaca; background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5); border-radius: 999px; padding: 0 7px; }
   .demo-note { color: #fbbf24; }
+
+  /* ---- Review en curso: un trazo de luz que recorre el borde + franja con la fase ----
+     Es un rectangulo SVG con el mismo redondeo que la tarjeta: con pathLength=100 el trazo
+     (stroke-dasharray) avanza por el perimetro a velocidad constante, tambien en las esquinas
+     (un degradado conico "girando" iba rapido en unos lados y lento en otros). La duracion de
+     cada fase y el retraso negativo que pone el JS (segun el reloj) hacen que, aunque se repinte
+     la tarjeta, el trazo siga donde iba en vez de saltar al principio. */
+  .gh-review-ring {
+    position: absolute;
+    inset: -1px;
+    width: calc(100% + 2px);
+    height: calc(100% + 2px);
+    overflow: visible;
+    pointer-events: none;
+    z-index: 1;
+    filter: drop-shadow(0 0 4px rgba(var(--accent-rgb),0.55));
+  }
+  .gh-review-ring rect {
+    x: 1px;
+    y: 1px;
+    width: calc(100% - 2px);
+    height: calc(100% - 2px);
+    rx: 9px;
+    fill: none;
+    stroke-width: 2px;
+  }
+  .gh-review-ring .track { stroke: rgba(var(--accent-rgb),0.18); }
+  .gh-review-ring .run {
+    stroke: url(#klawReviewGrad);
+    stroke-linecap: round;
+    stroke-dasharray: 24 76;
+    animation: ring-run var(--ring-period, 3s) linear infinite;
+  }
+  @keyframes ring-run { to { stroke-dashoffset: -100; } }
+  @media (prefers-reduced-motion: reduce) {
+    .gh-review-ring .run { animation: none; stroke-dasharray: none; }
+  }
+  .gh-notif { z-index: 2; }
+  .gh-review-band {
+    margin: -9px -11px 2px;
+    padding: 5px 11px;
+    font-size: 11.5px;
+    font-weight: 650;
+    color: var(--accent);
+    background: rgba(var(--accent-rgb),0.12);
+    border-bottom: 1px solid rgba(var(--accent-rgb),0.25);
+    border-radius: 8px 8px 0 0;
+  }
+  .gh-review-band span { color: var(--muted); font-weight: 500; }
+  .gh-blocked-band + .gh-review-band, .gh-closed-band + .gh-review-band { margin-top: -2px; border-radius: 0; }
+  .gh-review-btn {
+    margin-left: auto;
+    background: rgba(var(--accent-rgb),0.1);
+    border: 1px solid rgba(var(--accent-rgb),0.45);
+    color: var(--accent);
+    border-radius: 7px;
+    padding: 2px 9px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .gh-review-btn:hover:not(:disabled) { background: rgba(var(--accent-rgb),0.2); }
+  .gh-review-btn:disabled { opacity: 0.5; cursor: progress; }
   .gh-card.sunk { opacity: 0.5; }
   .gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
   @media (hover: none) { .gh-pin-btn { opacity: 1; } } /* en tactil no hay "pasar por encima" */
@@ -906,6 +1006,17 @@
 </div>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
+
+<!-- degradado del trazo de "review en curso" (colores del tema) -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="klawReviewGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" style="stop-color: var(--grad-a)" />
+      <stop offset="0.5" style="stop-color: var(--grad-b)" />
+      <stop offset="1" style="stop-color: var(--grad-c)" />
+    </linearGradient>
+  </defs>
+</svg>
 
 <div id="overlay" class="overlay" hidden>
   <div class="overlay-box">
@@ -1760,7 +1871,11 @@ const PINS_PREF = 'klawmo.ghPins';
 const pins = new Map();
 try { for (const [k, v] of JSON.parse(localStorage.getItem(PINS_PREF) || '[]')) pins.set(k, v); } catch { /* sin guardar */ }
 
-const PIN_RANK = { top: 0, bottom: 2 }; // lo demas va en medio (1), en su orden normal
+// Orden en cada columna: fijadas (0) · normales (1) · mandadas al final por ti (2) · PRs cuya
+// issue o padre esta cerrada (3, automatico: no cambia su aspecto ni el boton ⤓). Lo que
+// fijas o mandas al final tu manda sobre lo automatico.
+const PIN_RANK = { top: 0, bottom: 2 };
+const CLOSED_RANK = 3;
 
 function togglePin(key, where, btn) {
   if (pins.get(key) === where) pins.delete(key);
@@ -1787,16 +1902,189 @@ function turnBand(item) {
   return `<div class="gh-turn-band" title="Ya la revisaste y te han vuelto a pedir review">↻ Te toca revisarla de nuevo${why ? ` <span>· ${why}</span>` : ''}</div>`;
 }
 
+// Franja de "bloqueada": la PR cierra alguna issue cuyo Status en el tablero de Projects es
+// "Blocked", o cuyo padre (p. ej. el use case de la task) lo esta. Va arriba del todo (por
+// encima de "te toca"): es lo primero que hay que saber.
+// Devuelve [{ issue: la que esta en Blocked, via: la issue de la PR si el bloqueo viene del padre }]
+function blockedIssues(item) {
+  if (item.kind !== 'pr') return [];
+  const out = [];
+  for (const linked of item.linkedIssues || []) {
+    if (linked.blocked) out.push({ issue: linked, via: null });
+    else if (linked.parent?.blocked) out.push({ issue: linked.parent, via: linked });
+  }
+  return out;
+}
+
+function blockedBand(item) {
+  const blocked = blockedIssues(item);
+  if (blocked.length === 0) return '';
+  const list = blocked.map(({ issue }) => `#${issue.number}`).join(', ');
+  const title = blocked.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) está en Blocked`
+    + (via ? ` — es el padre de #${via.number}, que cierra esta PR` : '')).join('\n');
+  return `<div class="gh-blocked-band" title="${escapeHtml(title)}">⛔ Bloqueada <span>· ${escapeHtml(list)}</span></div>`;
+}
+
+// Franja de "cerrada": la issue que cierra la PR, o su padre, ya esta cerrada (la PR
+// probablemente sobra). Neutra, sin rojo: no es un problema. Ademas la tarjeta baja sola al
+// final de su columna (ver PIN_RANK), sin parecer "mandada al final" por ti.
+// Devuelve [{ issue: la que esta cerrada, via: la issue de la PR si es su padre }]
+function closedIssues(item) {
+  if (item.kind !== 'pr') return [];
+  const out = [];
+  for (const linked of item.linkedIssues || []) {
+    if (linked.state === 'CLOSED') out.push({ issue: linked, via: null });
+    else if (linked.parent?.state === 'CLOSED') out.push({ issue: linked.parent, via: linked });
+  }
+  return out;
+}
+
+// "Use case cerrado", "Task cerrada"... con el genero de cada tipo
+const FEMININE_TYPES = new Set(['task', 'issue']);
+function closedLabel(type) {
+  const name = (type || 'issue').toLowerCase();
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} cerrad${FEMININE_TYPES.has(name) ? 'a' : 'o'}`;
+}
+
+function closedBand(item) {
+  const closed = closedIssues(item);
+  if (closed.length === 0) return '';
+  const text = closed.map(({ issue }) => `${closedLabel(issue.type)} <span>· #${issue.number}</span>`).join(', ');
+  const title = closed.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) está cerrada`
+    + (via ? ` — es el padre de #${via.number}, que cierra esta PR` : '')).join('\n') + '\nPor eso la PR va al final de la columna.';
+  return `<div class="gh-closed-band" title="${escapeHtml(title)}">🔒 ${text}</div>`;
+}
+
+// ---- Reviews: boton "🔍 Revisar" y reviews en curso ----
+// El boton abre en Orca una pestaña con Claude y "/review <PR>" en el repo (la skill no envia
+// nada sin tu OK). Mientras dura, la tarjeta lleva el borde girando y una franja con la fase:
+//   starting  -> recien pulsado, aun no se ve la sesion
+//   analyzing -> el motor de review esta trabajando
+//   waiting   -> el analisis acabo: la propuesta te espera en la sesion para aprobarla
+// Deja de girar en cuanto GitHub tiene una review tuya posterior al /review (la enviaste), o
+// si la sesion se abandona. Detecta tambien las que lances a mano en WSL (no las del vigilante).
+
+const REVIEW_POLL_MS = 5000;
+const STARTING_TIMEOUT_MS = 3 * 60 * 1000;
+const reviewableKeys = new Set();   // tarjetas con boton: "Me piden review" y re-reviews
+let reviewActivity = new Map();     // "repo#pr" -> { phase, startedAt, ... } (del servidor)
+const pendingStarts = new Map();    // "repo#pr" -> { phase: 'starting', startedAt } (recien pulsado)
+let reviewSignature = '';
+
+function myReviewSince(key, item, since) {
+  const me = (githubData || []).find((r) => r.repoLabel === repoLabelOfKey(key))?.me;
+  return !!me && (item.timeline || []).some((e) => e.type === 'review' && e.author === me && Date.parse(e.at) > since);
+}
+
+// Review en curso de esa tarjeta, o null si no hay (o ya la has enviado)
+function activeReview(key, item) {
+  if (item.kind !== 'pr') return null;
+  const live = reviewActivity.get(key);
+  const pending = pendingStarts.get(key);
+  // lo del servidor manda en cuanto aparece la sesion lanzada despues de pulsar
+  const review = live && (!pending || live.startedAt >= pending.startedAt - 60e3) ? live : pending || live;
+  if (!review) return null;
+  return myReviewSince(key, item, review.startedAt) ? null : review;
+}
+
+const sinceText = (startedAt) => {
+  const mins = Math.max(0, Math.round((Date.now() - startedAt) / 60000));
+  return mins ? `hace ${mins} min` : 'ahora mismo';
+};
+
+function reviewBand(review) {
+  const text = {
+    starting: '🚀 Abriendo la review en Orca…',
+    analyzing: `🔄 Analizando la review <span class="rv-since" data-started="${review.startedAt}">· ${sinceText(review.startedAt)}</span>`,
+    waiting: '⏳ Review lista <span>· esperando tu OK en Orca</span>',
+  }[review.phase] || '🔄 Review en curso';
+  return `<div class="gh-review-band ${review.phase}"${review.title ? ` title="${escapeHtml(review.title)}"` : ''}>${text}</div>`;
+}
+
+// Trazo que recorre el borde. Cada fase tiene su velocidad; el retraso negativo segun el reloj
+// hace que todas las tarjetas (y una misma tras repintarse) vayan en la misma posicion, sin saltos.
+const RING_PERIOD_S = { starting: 1.4, analyzing: 2.8, waiting: 7 };
+function reviewRing(review) {
+  const period = RING_PERIOD_S[review.phase] || 3;
+  const delay = -((Date.now() / 1000) % period);
+  return `<svg class="gh-review-ring" aria-hidden="true" style="--ring-period: ${period}s"><rect class="track" /><rect class="run" pathLength="100" style="animation-delay: ${delay.toFixed(3)}s" /></svg>`;
+}
+
+// El "hace X min" se actualiza en el sitio, sin repintar las tarjetas (repintar reiniciaba la animacion)
+setInterval(() => {
+  for (const el of document.querySelectorAll('.rv-since[data-started]')) el.textContent = `· ${sinceText(Number(el.dataset.started))}`;
+}, 30 * 1000);
+
+function reviewButton(key) {
+  return `<button class="gh-review-btn" type="button" title="Abre en Orca una sesión con /review: no se envía nada sin tu OK">🔍 Revisar</button>`;
+}
+
+async function startReview(key, btn) {
+  const item = githubItems.get(key);
+  if (!item) return;
+  btn.disabled = true;
+  pendingStarts.set(key, { phase: 'starting', startedAt: Date.now() });
+  renderGithub();
+  try {
+    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number });
+    if (result.ok === false) throw new Error(result.error || 'error desconocido');
+    showToast(`Review de #${item.number} lanzada`, 'Se ha abierto la sesión en Orca con /review.');
+  } catch (err) {
+    pendingStarts.delete(key);
+    renderGithub();
+    showToast('No se pudo lanzar la review', err.message);
+  }
+}
+
+async function pollReviews() {
+  let list;
+  try {
+    const res = await fetch('/api/reviews');
+    if (!res.ok) return;
+    list = await res.json();
+  } catch {
+    return;
+  }
+  reviewActivity = new Map(list.map((r) => [`${r.repoLabel}#${r.pr}`, r]));
+  // ?demo=reviewing: simula una review analizando y otra esperando tu OK (solo en este navegador)
+  if (DEMOS.has('reviewing') && githubData) {
+    const repo = githubData[0];
+    const prs = repo ? repo.reviewRequested.items.filter((i) => i.kind === 'pr') : [];
+    const fake = (item, phase, minsAgo) => reviewActivity.set(itemKey(repo.repoLabel, item), {
+      repoLabel: repo.repoLabel, pr: item.number, phase, startedAt: Date.now() - minsAgo * 60e3, title: 'demo',
+    });
+    if (prs[0]) fake(prs[0], 'analyzing', 4);
+    if (prs[1]) fake(prs[1], 'waiting', 12);
+  }
+  // los recien pulsados se olvidan cuando aparece su sesion o si nunca llega a aparecer
+  for (const [key, p] of pendingStarts) {
+    const live = reviewActivity.get(key);
+    if ((live && live.startedAt >= p.startedAt - 60e3) || Date.now() - p.startedAt > STARTING_TIMEOUT_MS) pendingStarts.delete(key);
+  }
+  // solo se repinta si cambia algo de verdad (review nueva, fase, terminada): repintar cada 5 s
+  // reiniciaba la animacion del borde y daba tirones
+  const signature = JSON.stringify([...reviewActivity].map(([k, r]) => [k, r.phase, r.startedAt])) + [...pendingStarts.keys()].join();
+  if (signature !== reviewSignature) {
+    reviewSignature = signature;
+    if (githubData) renderGithub();
+  }
+}
+
 function renderCard(key, item) {
   const news = unseen.get(key) || [];
   const n = news.length;
   const newsTitle = news.map((e) => `• ${e.text}`).join('\n');
   const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
   const pin = pins.get(key) === 'top' ? ' pinned' : pins.get(key) === 'bottom' ? ' sunk' : '';
+  const review = activeReview(key, item);
+  const reviewCls = review ? ` reviewing ${review.phase}` : '';
   return `
-    <div class="gh-card${color}${pin}${item.reReview ? ' turn' : ''}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
+    <div class="gh-card${color}${pin}${item.reReview ? ' turn' : ''}${blockedIssues(item).length ? ' blocked' : ''}${reviewCls}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
       ${n ? `<span class="gh-notif" title="${escapeHtml(newsTitle)}">${n > 9 ? '9+' : n}</span>` : ''}
-      ${item.reReview ? turnBand(item) : ''}
+      ${review ? reviewRing(review) : ''}
+      ${blockedBand(item)}
+      ${closedBand(item)}
+      ${review ? reviewBand(review) : item.reReview ? turnBand(item) : ''}
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
@@ -1805,7 +2093,7 @@ function renderCard(key, item) {
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
       </div>
       <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}</div>
+      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}</div>
     </div>`;
 }
 
@@ -1870,7 +2158,7 @@ function columnCards(repo, items) {
 
 function renderColumn(repo, { key, title, empty }) {
   const section = repo[key];
-  const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? 1;
+  const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? (closedIssues(item).length ? CLOSED_RANK : 1);
   // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
   const sorted = [...section.items].sort((a, b) => rank(a) - rank(b));
   for (const item of sorted) githubItems.set(itemKey(repo.repoLabel, item), item);
@@ -1900,6 +2188,13 @@ function renderGithub() {
     return;
   }
   githubItems.clear();
+  // tarjetas con boton "🔍 Revisar": las que me piden review y las re-reviews ("te toca")
+  reviewableKeys.clear();
+  for (const repo of githubData) {
+    for (const item of [...repo.reviewRequested.items, ...repo.reviewed.items.filter((i) => i.reReview)]) {
+      reviewableKeys.add(itemKey(repo.repoLabel, item));
+    }
+  }
   // se repinta todo (cada actualizacion, al fijar...): se guarda y restaura el scroll de cada
   // columna para que no vuelva arriba sola
   const scrolls = new Map([...content.querySelectorAll('.gh-col-body')].map((el) => [el.dataset.col, el.scrollTop]));
@@ -1922,33 +2217,53 @@ function renderGithubStatus() {
     : demoNote ? `<span class="demo-note">🧪 ${escapeHtml(demoNote)}</span>` : '';
 }
 
-// ---- Modo demo (?demo=rereview) ----
-// Para ver casos dificiles de reproducir: simula, solo en este navegador y sobre los datos ya
-// recibidos, que te han vuelto a pedir review de una PR en la que pediste cambios. No toca
-// GitHub ni el servidor; se quita quitando el parametro de la URL.
-const DEMO = new URLSearchParams(location.search).get('demo');
+// ---- Modo demo (?demo=rereview, ?demo=blocked o ?demo=rereview,blocked) ----
+// Para ver casos dificiles de reproducir: los simula, solo en este navegador y sobre los datos
+// ya recibidos. No toca GitHub ni el servidor; se quita quitando el parametro de la URL.
+//   rereview: te han vuelto a pedir review de una PR en la que pediste cambios
+//   blocked:  una de tus PRs cierra una issue que esta en "Blocked" en el tablero
+const DEMOS = new Set((new URLSearchParams(location.search).get('demo') || '').split(',').map((s) => s.trim()).filter(Boolean));
 let demoNote = '';
 
+function demoReReview(repo) {
+  let pr = repo.reviewed.items.find((p) => !p.reReview);
+  if (!pr && repo.reviewRequested.items.length) {
+    pr = repo.reviewRequested.items.shift();
+    repo.reviewed.items.push(pr);
+  }
+  if (!pr) return null;
+  Object.assign(pr, {
+    reReview: true,
+    myReview: 'CHANGES_REQUESTED',
+    review: { state: 'changes', approvals: 0 },
+    reviewDecision: 'CHANGES_REQUESTED',
+  });
+  repo.reviewed.items = [pr, ...repo.reviewed.items.filter((p) => p !== pr)];
+  return `re-review en #${pr.number}`;
+}
+
+function demoBlocked(repo) {
+  const pr = [...repo.myPrs.items, ...repo.reviewRequested.items, ...repo.reviewed.items].find((p) => p.kind === 'pr' && !p.reReview);
+  if (!pr) return null;
+  const linked = pr.linkedIssues?.[0];
+  const fake = linked
+    ? { ...linked, status: 'Blocked', blocked: true }
+    : { number: 9999, title: 'Issue de ejemplo', url: pr.url, state: 'OPEN', type: 'Task', status: 'Blocked', blocked: true };
+  pr.linkedIssues = [fake, ...(pr.linkedIssues || []).slice(1)];
+  return `bloqueada #${pr.number} (por #${fake.number})`;
+}
+
 function applyDemo(data) {
-  if (DEMO !== 'rereview') return;
+  if (DEMOS.size === 0) return;
   const notes = [];
   for (const repo of data) {
-    let pr = repo.reviewed.items.find((p) => !p.reReview);
-    if (!pr && repo.reviewRequested.items.length) {
-      pr = repo.reviewRequested.items.shift();
-      repo.reviewed.items.push(pr);
-    }
-    if (!pr) continue;
-    Object.assign(pr, {
-      reReview: true,
-      myReview: 'CHANGES_REQUESTED',
-      review: { state: 'changes', approvals: 0 },
-      reviewDecision: 'CHANGES_REQUESTED',
-    });
-    repo.reviewed.items = [pr, ...repo.reviewed.items.filter((p) => p !== pr)];
-    notes.push(`#${pr.number}`);
+    if (DEMOS.has('rereview')) notes.push(demoReReview(repo));
+    if (DEMOS.has('blocked')) notes.push(demoBlocked(repo));
   }
-  demoNote = notes.length ? `Demo: re-review simulada en ${notes.join(', ')} (quita ?demo de la URL para volver)` : 'Demo: no hay PRs revisadas con las que simular';
+  const done = notes.filter(Boolean);
+  demoNote = done.length
+    ? `Demo: ${done.join(' · ')} (quita ?demo de la URL para volver)`
+    : 'Demo: no hay PRs con las que simular';
 }
 
 // El contador de la pestaña (y del titulo del navegador) son las novedades sin ver: baja
@@ -2266,6 +2581,16 @@ function renderMeta(item) {
   if (item.subIssues) rows.push(['Tasks', `${item.subIssues.completed} de ${item.subIssues.total} completadas`]);
   if (item.kind === 'pr') {
     rows.push(['Rama', `<code>${escapeHtml(item.head)}</code> → <code>${escapeHtml(item.base)}</code>`]);
+    // issues que cierra la PR, con su Status en el tablero (resaltado si esta en Blocked)
+    if (item.linkedIssues?.length) {
+      const statusPill = (i) => (i.state === 'CLOSED' ? '<span class="gh-pill closed-state">🔒 cerrada</span> ' : '') + (i.status
+        ? `<span class="gh-pill ${i.blocked ? 'blocked-status' : 'gray'}">${i.blocked ? '⛔ ' : ''}${escapeHtml(i.status)}</span>`
+        : '<span class="ago">sin status</span>');
+      const issueLine = (i) => `${kindTag({ kind: 'issue', issueType: i.type })} <a class="ext-link" href="${escapeHtml(i.url)}" target="_blank" rel="noopener noreferrer">#${i.number} ${escapeHtml(i.title)}</a> ${statusPill(i)}`;
+      rows.push([item.linkedIssues.length > 1 ? 'Issues enlazadas' : 'Issue enlazada', item.linkedIssues.map((i) => issueLine(i)
+        // su padre (p. ej. el use case de la task), que tambien puede bloquear la PR
+        + (i.parent ? `<div class="gh-linked-parent">↳ ${issueLine(i.parent)}</div>` : '')).join('<br>')]);
+    }
     if (item.isDraft) rows.push(['Estado', '<span class="gh-pill draft">✏️ borrador</span> <span class="ago">(todavía no está lista para revisar)</span>']);
     const decision = REVIEW_DECISIONS[item.reviewDecision];
     rows.push(['Review', reviewPill(item) || (decision ? `<span class="gh-pill ${decision.cls}">${decision.label}</span>` : '<span class="ago">sin reviews</span>')]);
@@ -2567,6 +2892,8 @@ const repoContent = document.getElementById('repoContent');
 repoContent.addEventListener('click', (e) => {
   const card = e.target.closest('.gh-card');
   if (!card) return;
+  const reviewBtn = e.target.closest('.gh-review-btn');
+  if (reviewBtn) { startReview(card.dataset.key, reviewBtn); return; }
   const pinBtn = e.target.closest('.gh-pin-btn');
   if (pinBtn) { togglePin(card.dataset.key, pinBtn.dataset.pin, pinBtn); return; }
   // ↗ abre GitHub sin abrir la ventana, pero cuenta como "visto"
@@ -2589,6 +2916,9 @@ moveTabIndicator({ animate: false });
 // donde este el usuario: si no, no se podria avisar de novedades.
 loadGithub();
 setInterval(() => loadGithub(), GH_REFRESH_MS);
+// reviews en curso: barato (lee sesiones locales), asi que mucho mas a menudo que GitHub
+pollReviews();
+setInterval(pollReviews, REVIEW_POLL_MS);
 
 refresh();
 setInterval(refresh, 2000);
