@@ -610,8 +610,29 @@
     animation: ring-run var(--ring-period, 3s) linear infinite;
   }
   @keyframes ring-run { to { stroke-dashoffset: -100; } }
+
+  /* Review lista (el agente ha terminado, te espera): el trazo para y el reborde queda en verde
+     ("listo", igual en todos los temas para distinguirse del acento), con destellos que aparecen
+     y se apagan a ratos; cada vez que uno se apaga, el JS lo mueve a otro punto al azar. */
+  .gh-review-ring.ready { filter: drop-shadow(0 0 3px rgba(52,211,153,0.45)); }
+  .gh-review-ring.ready .track { stroke: rgba(52,211,153,0.6); }
+  .gh-review-ring .spark {
+    stroke: #d1fae5;
+    stroke-width: 3px;
+    stroke-linecap: round;
+    stroke-dasharray: 3 97;
+    opacity: 0;
+    filter: drop-shadow(0 0 3px #34d399) drop-shadow(0 0 6px rgba(52,211,153,0.8));
+    animation: spark var(--spark-period, 3s) ease-in-out infinite;
+  }
+  @keyframes spark {
+    0%, 100% { opacity: 0; stroke-dasharray: 0.5 99.5; }
+    45%, 55% { opacity: 1; stroke-dasharray: 4 96; }
+  }
+  .gh-review-band.waiting { color: var(--green); background: rgba(52,211,153,0.12); border-bottom-color: rgba(52,211,153,0.3); }
   @media (prefers-reduced-motion: reduce) {
     .gh-review-ring .run { animation: none; stroke-dasharray: none; }
+    .gh-review-ring .spark { display: none; }
   }
   .gh-notif { z-index: 2; }
   .gh-review-band {
@@ -642,9 +663,38 @@
   .gh-review-btn:disabled { opacity: 0.5; cursor: progress; }
   .gh-card.sunk { opacity: 0.5; }
   .gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
-  @media (hover: none) { .gh-pin-btn { opacity: 1; } } /* en tactil no hay "pasar por encima" */
   .gh-open { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 0 5px; font-size: 13px; }
   .gh-open:hover { color: var(--accent); background: var(--panel-2); }
+  /* Fila de arriba de la tarjeta: la hora va pegada a la derecha. A su izquierda, chincheta, ⤓
+     y la flecha a GitHub, que mientras estan ocultos no ocupan sitio (max-width: 0) y al pasar
+     por encima (o con el foco del teclado) se despliegan hacia la izquierda sin mover la hora.
+     La chincheta o ⤓ activos se ven siempre. */
+  .gh-card-top .gh-top-spacer { flex: 1; }
+  .gh-card-top .gh-ago { margin-left: 0; }
+  .gh-card .gh-open,
+  .gh-card .gh-pin-btn:not(.on) {
+    max-width: 0;
+    padding-left: 0;
+    padding-right: 0;
+    border-width: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-width 0.15s ease, opacity 0.12s ease, padding 0.15s ease;
+  }
+  .gh-card:hover .gh-open, .gh-card:focus-within .gh-open,
+  .gh-card:hover .gh-pin-btn:not(.on), .gh-card:focus-within .gh-pin-btn:not(.on) {
+    max-width: 28px;
+    padding-left: 4px;
+    padding-right: 4px;
+    border-width: 1px;
+    opacity: 1;
+  }
+  .gh-card .gh-open { border-style: solid; border-color: transparent; }
+  .gh-card-actions { gap: 0; }
+  /* en tactil no hay "pasar por encima": todo visible */
+  @media (hover: none) {
+    .gh-card .gh-open, .gh-card .gh-pin-btn:not(.on) { max-width: 28px; padding-left: 4px; padding-right: 4px; border-width: 1px; opacity: 1; }
+  }
 
   /* ---- Colores de las PR segun sus reviews ---- */
   .gh-card.rv-approved { border-left: 3px solid var(--green); background: linear-gradient(90deg, rgba(52,211,153,0.07), var(--panel) 45%); }
@@ -1996,15 +2046,32 @@ function reviewBand(review) {
   const text = {
     starting: '🚀 Abriendo la review en Orca…',
     analyzing: `🔄 Analizando la review <span class="rv-since" data-started="${review.startedAt}">· ${sinceText(review.startedAt)}</span>`,
-    waiting: '⏳ Review lista <span>· esperando tu OK en Orca</span>',
+    waiting: '✨ Review lista <span>· esperando tu OK en Orca</span>',
   }[review.phase] || '🔄 Review en curso';
   return `<div class="gh-review-band ${review.phase}"${review.title ? ` title="${escapeHtml(review.title)}"` : ''}>${text}</div>`;
 }
 
 // Trazo que recorre el borde. Cada fase tiene su velocidad; el retraso negativo segun el reloj
 // hace que todas las tarjetas (y una misma tras repintarse) vayan en la misma posicion, sin saltos.
-const RING_PERIOD_S = { starting: 1.4, analyzing: 2.8, waiting: 7 };
+const RING_PERIOD_S = { starting: 1.4, analyzing: 2.8 };
+
+// Destellos de "review lista": cada uno con su ritmo y su arranque, en un punto al azar del
+// borde (stroke-dashoffset sobre un perimetro de 100). Al acabar cada ciclo se recolocan.
+const SPARKS = [{ period: 2.6, delay: 0 }, { period: 3.4, delay: 1.1 }, { period: 4.1, delay: 2.3 }];
+const randomSpot = () => -(Math.random() * 100).toFixed(1);
+
+function readyRing() {
+  const sparks = SPARKS.map(({ period, delay }) =>
+    `<rect class="spark" pathLength="100" style="--spark-period: ${period}s; animation-delay: ${delay}s; stroke-dashoffset: ${randomSpot()}" />`).join('');
+  return `<svg class="gh-review-ring ready" aria-hidden="true"><rect class="track" />${sparks}</svg>`;
+}
+
+document.addEventListener('animationiteration', (e) => {
+  if (e.target.classList?.contains('spark')) e.target.style.strokeDashoffset = randomSpot();
+});
+
 function reviewRing(review) {
+  if (review.phase === 'waiting') return readyRing();
   const period = RING_PERIOD_S[review.phase] || 3;
   const delay = -((Date.now() / 1000) % period);
   return `<svg class="gh-review-ring" aria-hidden="true" style="--ring-period: ${period}s"><rect class="track" /><rect class="run" pathLength="100" style="animation-delay: ${delay.toFixed(3)}s" /></svg>`;
@@ -2088,9 +2155,10 @@ function renderCard(key, item) {
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
-        <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
+        <span class="gh-top-spacer"></span>
         ${pinButtons(key)}
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
+        <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
       </div>
       <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
       <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}</div>
