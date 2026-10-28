@@ -118,6 +118,56 @@ su arranque para no confundirlo con otro proceso que reutilice el pid). Una
 sesión viva y parada sí te está esperando. Para verlo sin lanzar nada:
 `?demo=reviewing`.
 
+**Chat con Claude de la review** (explicado con esquemas en
+[`docs/chat-de-review.md`](docs/chat-de-review.md)): al abrir una PR con review en curso, la
+ventana se parte en dos: la PR a la izquierda y la conversación de la sesión
+de la review a la derecha, cada mitad con su scroll. La conversación se lee
+del `.jsonl` de la sesión (solo la cadena principal; las herramientas
+seguidas se agrupan en una línea plegable) y se actualiza cada segundo. Lo que
+escribes se manda a **la pestaña de Orca de esa review y a ninguna otra**
+(`orca terminal send`: Orca pega el mensaje entero, con sus saltos de línea,
+y pulsa Enter). La pestaña se conoce por el handle que devuelve
+`terminal create` al lanzar la review (guardado en `review-terminals.json`);
+si la lanzaste a mano, se busca entre las terminales de Claude del repo la
+que arrancó con `/review <PR>` o retomó esa sesión. Si no aparece, el chat es
+de solo lectura. Cuando Claude te hace una pregunta con opciones salen
+botones `1`–`4`, `↑`/`↓`, `Enter` y `Esc` (solo esas teclas); **⏹ Parar**
+manda Esc y **Orca ↗** salta a la pestaña. Si un envío falla, el mensaje se
+queda en rojo con el motivo (también en la consola del servidor). Una PR que
+ya tiene su sesión de review abierta lleva el botón 🔍 Revisar deshabilitado:
+se habla con esa sesión, no se abre otra.
+
+Para que abra al momento: cada vez que la página pide las reviews en curso,
+el servidor deja ya leída la conversación de cada una y localizada su pestaña
+de Orca. El chat reutiliza esa lista de reviews en vez de recalcularla, que
+es lento por la ruta de WSL, y no espera a Orca (si la pestaña aún no está
+localizada, deja escribir y activa Enviar en cuanto aparece). El navegador
+guarda en `localStorage` la conversación de cada review en curso: al
+reabrirla se pinta al instante y solo se pide lo nuevo. Mientras el chat está
+abierto, la lista de sesiones se pausa y las reviews se miran cada 15 s, para
+que el servidor, que atiende de una en una, quede libre para el chat.
+
+**Seguridad**: como esa sesión ejecuta comandos sin pedir permiso, el
+servidor solo escucha en `127.0.0.1` y `::1` (nadie de la red llega; las
+dos porque `localhost` prueba primero `::1` y, sin nadie ahí, cada petición
+tardaba ~200 ms más), solo atiende peticiones con `Host`
+`localhost`/`127.0.0.1`/`[::1]` y su puerto (contra *DNS rebinding*: una web
+que apunte un dominio suyo a tu máquina), y todo lo que cambia algo
+(POST/DELETE) tiene que venir de la propia página (`Origin`) y llevar un
+token secreto que va dentro del `index.html`. El token se genera una vez y se
+guarda en `.klawmo-token` (ignorado por git), así que reiniciar el servidor
+no deja colgada una pestaña ya abierta.
+
+**Commits en la conversación**: en la ventana de una PR, los commits van
+intercalados por fecha con los comentarios y las reviews, como en GitHub: los
+seguidos se juntan en un bloque ("Manex142 subió 2 commits") y cada uno lleva
+el resultado de sus checks (✓ verde, ✗ rojo, punto amarillo si siguen en
+marcha, gris si no tiene) y enlace al commit. Así se ve de un vistazo si
+después de pedir cambios se ha subido algo. Salen en la misma consulta GraphQL
+del detalle (`commits(last: 30)` con `statusCheckRollup`). Ojo: un check que
+termina no cambia la fecha de la PR, así que su resultado se ve en la
+siguiente carga completa (como mucho 5 min).
+
 **PRs bloqueadas**: si una PR cierra alguna issue (task, concern, bug, use
 case… las enlazadas con "Fixes #N") cuyo **Status en el tablero de Projects es
 "Blocked"**, o cuyo **padre** lo está (p. ej. el use case de la task), la
@@ -233,6 +283,7 @@ círculo rojo de avisos, estados de review y checks) son iguales en los dos.
 | `sources` | Array de `{ label, path }`. Una entrada por sitio donde vivan sesiones de Claude Code (p. ej. Windows nativo y una distro WSL vía `\\wsl.localhost\...`). |
 | `repos` | Opcional. Array de `{ label, path }` con repos git locales a mostrar en la pestaña Ramas. `path` puede ser una ruta de Windows o una ruta WSL (`\\wsl.localhost\<Distro>\...`); en ese segundo caso, git se ejecuta dentro de la distro vía `wsl.exe` para evitar el aviso de "dubious ownership". |
 | `port` | Puerto HTTP del servidor. |
+| `host` | Opcional. Dirección en la que escucha (por defecto `127.0.0.1`, solo esta máquina). |
 | `activeThresholdSeconds` | Umbral, en segundos, para considerar una sesión "reciente" (punto verde). |
 | `prices` | Precio por modelo (`input`/`output`/`cacheWrite`/`cacheRead`, USD por millón de tokens) para calcular el coste. |
 
