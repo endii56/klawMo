@@ -1,0 +1,115 @@
+/* Commits en la conversacion de la PR: los seguidos van juntos, como en GitHub, cada uno con
+   el resultado de sus checks */
+.tl-commit-dot { position: absolute; left: 9px; top: 9px; width: 14px; height: 14px; border-radius: 50%; background: var(--panel); border: 2px solid var(--border-strong); box-shadow: 0 0 0 3px var(--panel); }
+.tl-commits .tl-line { min-height: 32px; }
+.tl-commit-list { display: flex; flex-direction: column; gap: 2px; margin-top: 2px; }
+.tl-commit { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 8px; margin: 0 -8px; border-radius: 6px; color: var(--md-text); text-decoration: none; font-size: 13px; }
+.tl-commit:hover { background: var(--panel-2); }
+.tl-commit .msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-commit .oid { flex-shrink: 0; font: 11.5px ui-monospace, SFMono-Regular, Consolas, monospace; color: var(--muted); }
+.tl-commit.is-new { background: rgba(var(--accent-rgb),0.09); }
+.gh-ck { width: 12px; flex-shrink: 0; text-align: center; font-weight: 800; font-size: 11px; line-height: 1; }
+.gh-ck.ok { color: var(--green); }
+.gh-ck.ko { color: var(--red); }
+.gh-ck.run::before, .gh-ck.none::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; vertical-align: middle; }
+.gh-ck.run::before { width: 8px; height: 8px; background: #e3b341; box-shadow: 0 0 6px rgba(227,179,65,0.6); animation: gh-ck-pulse 1.2s ease-in-out infinite; }
+@keyframes gh-ck-pulse { 50% { opacity: 0.5; } }
+.gh-ck.none::before { background: var(--gray); }
+@media (prefers-reduced-motion: reduce) { .gh-ck.run::before { animation: none; } }
+
+/* ---- Conversacion: una sola linea de tiempo ----
+   Raíl vertical con el avatar de cada persona como nodo. Los comentarios generales son
+   tarjetas; las reviews, una linea con su estado sobre el avatar; los comentarios en el codigo
+   cuelgan de la review en la que se hicieron (mismo hilo con codo que use cases -> tasks),
+   y las respuestas cuelgan del comentario original. */
+.gh-section-h { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 26px 0 14px; display: flex; align-items: center; gap: 10px; }
+.gh-conv-summary { text-transform: none; letter-spacing: normal; font-weight: 500; }
+.tl { position: relative; padding-left: 46px; }
+.tl::before { content: ''; position: absolute; left: 15px; top: 8px; bottom: 8px; width: 2px; background: linear-gradient(var(--border) 85%, transparent); }
+.tl-item { position: relative; margin-bottom: 18px; }
+.tl-item:last-child { margin-bottom: 4px; }
+.tl-item.bot, .th-c.bot { opacity: 0.7; }
+.tl-node { position: absolute; left: -46px; top: 0; width: 32px; height: 32px; }
+.av { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 50%; background: var(--panel-2); color: var(--muted); font-weight: 700; overflow: hidden; }
+.av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.av.lg { width: 32px; height: 32px; font-size: 12px; box-shadow: 0 0 0 3px var(--panel); }
+.av.sm { width: 22px; height: 22px; font-size: 10px; }
+.tl-badge { position: absolute; right: -5px; bottom: -5px; width: 17px; height: 17px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9.5px; font-weight: 800; color: #0b0d12; box-shadow: 0 0 0 2px var(--panel); }
+.tl-badge.approved { background: var(--green); }
+.tl-badge.changes { background: var(--red); }
+.tl-badge.commented { background: var(--badge-neutral); }
+
+.tl-card { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.tl-head, .tl-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+.tl-head { padding: 8px 12px; background: var(--panel-2); border-bottom: 1px solid var(--border); }
+.tl-line { min-height: 32px; font-size: 13px; }
+.tl-head b, .tl-line b, .th-c-head b { color: var(--text); }
+.when { margin-left: auto; white-space: nowrap; }
+.tl-head a, .tl-line a, .th-c-head a { color: var(--muted); text-decoration: none; }
+.tl-head a:hover, .tl-line a:hover, .th-c-head a:hover { color: var(--accent); }
+.tl-card .md { border-top: 0; padding: 10px 12px 2px; font-size: 13.5px; }
+.tl-line + .tl-card { margin-top: 6px; }
+.tl-item.st-approved .tl-card { border-color: rgba(52,211,153,0.45); }
+.tl-item.st-changes .tl-card { border-color: rgba(248,113,113,0.5); }
+.tl-verb-approved { color: var(--green); font-weight: 600; }
+.tl-verb-changes { color: var(--red); font-weight: 600; }
+
+/* hilos de codigo colgando de su review (10px = hueco entre hilos; 14px = altura del codo) */
+.tl-threads { --thread: var(--border-strong); display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding-left: 22px; }
+.tl-thread-item { position: relative; }
+.tl-thread-item::before { content: ''; position: absolute; left: -13px; top: -10px; bottom: 0; border-left: 2px solid var(--thread); }
+.tl-thread-item:last-child::before { bottom: auto; height: calc(10px + 14px); }
+.tl-thread-item::after { content: ''; position: absolute; left: -13px; top: 12px; width: 12px; height: 12px; border-left: 2px solid var(--thread); border-bottom: 2px solid var(--thread); border-bottom-left-radius: 9px; }
+
+/* un hilo de comentarios en el codigo */
+.th { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.th > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 12px; background: var(--panel-2); font-size: 12px; color: var(--muted); }
+.th > summary::-webkit-details-marker { display: none; }
+.th > summary::before { content: '▸'; font-size: 11px; transition: transform 0.15s ease; }
+.th[open] > summary::before { transform: rotate(90deg); }
+.th-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; color: var(--text); overflow-wrap: anywhere; }
+.th-path .ln { color: var(--muted); }
+.th-count { margin-left: auto; white-space: nowrap; }
+.th.resolved > summary .th-path { color: var(--muted); }
+.th-diff { margin: 0; padding: 6px 0; background: var(--code-block-bg); border-bottom: 1px solid var(--border); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11.5px; line-height: 1.5; overflow-x: auto; }
+.th-diff span { display: block; padding: 0 12px; white-space: pre; }
+.th-diff .add { background: rgba(46,160,67,0.16); color: #aff5b4; }
+.th-diff .del { background: rgba(248,81,73,0.16); color: #ffdcd7; }
+.th-diff .ctx { color: var(--diff-ctx); }
+.th-body { padding: 10px 12px 12px; }
+.th-c { padding: 4px 6px; margin: 0 -6px; border-radius: 8px; }
+.th-c-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
+.th-c .md { border-top: 0; padding: 4px 0 0 30px; font-size: 13.5px; }
+.th-c .md > :last-child { margin-bottom: 4px; }
+/* respuestas: cuelgan del comentario original, el hilo sale de debajo de su avatar */
+.th-replies { --thread: var(--border-strong); display: flex; flex-direction: column; gap: 10px; margin-top: 8px; padding-left: 22px; }
+.th-reply { position: relative; }
+.th-reply::before { content: ''; position: absolute; left: -9px; top: -10px; bottom: 0; border-left: 2px solid var(--thread); }
+.th-reply:last-child::before { bottom: auto; height: 10px; }
+.th-reply::after { content: ''; position: absolute; left: -9px; top: 0; width: 9px; height: 15px; border-left: 2px solid var(--thread); border-bottom: 2px solid var(--thread); border-bottom-left-radius: 8px; }
+
+/* ---- Descripcion con el aspecto de GitHub (bodyHTML que devuelve su API) ---- */
+.md { font-size: 14px; line-height: 1.6; color: var(--md-text); overflow-wrap: break-word; border-top: 1px solid var(--border); padding-top: 16px; }
+.md > :first-child { margin-top: 0; }
+.md h1, .md h2, .md h3, .md h4 { color: var(--text); font-weight: 650; line-height: 1.25; margin: 22px 0 10px; }
+.md h1, .md h2 { padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.md h1 { font-size: 1.6em; } .md h2 { font-size: 1.35em; } .md h3 { font-size: 1.15em; } .md h4 { font-size: 1em; }
+.md p, .md ul, .md ol, .md blockquote, .md pre, .md table, .md details { margin: 0 0 14px; }
+.md ul, .md ol { padding-left: 2em; }
+.md li + li { margin-top: 3px; }
+.md a { color: var(--link); text-decoration: none; }
+.md a:hover { text-decoration: underline; }
+.md code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 85%; background: var(--code-inline-bg); border-radius: 6px; padding: 0.15em 0.4em; }
+.md pre { background: var(--code-block-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; font-size: 12.5px; }
+.md blockquote { color: var(--muted); border-left: 3px solid var(--border-strong); padding: 0 1em; }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; max-width: 100%; }
+.md th, .md td { border: 1px solid var(--border); padding: 6px 12px; white-space: normal; }
+.md tr:nth-child(2n) { background: rgba(255,255,255,0.02); }
+.md hr { border: 0; border-top: 1px solid var(--border); margin: 20px 0; }
+.md img { max-width: 100%; border-radius: 6px; }
+.md details { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.md summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.md .task-list-item { list-style: none; }
+.md .task-list-item input { margin: 0 0.4em 0.2em -1.4em; vertical-align: middle; }
+.md .issue-keyword { font-weight: 600; }

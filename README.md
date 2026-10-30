@@ -22,7 +22,9 @@ hay base de datos ni proceso intermedio.
 - **Borrado**, individual o masivo (selecciona varias filas con los checkboxes
   y bórralas de una vez, con barra de progreso) — elimina el `.jsonl` del
   disco. No tiene deshacer.
-- **Auto-refresh** cada 2 segundos, sin recargar la página.
+- **Auto-refresh** cada 2 segundos mientras estás en la pestaña, sin recargar la
+  página (fuera de ella no se pide: leer las sesiones es lo que más le cuesta al
+  servidor, y lo hace en un hilo aparte para no frenar lo demás).
 
 ### Pestaña Ramas
 - Lista las ramas locales de los repos que configures en `repos`, agrupadas
@@ -163,7 +165,7 @@ tardaba ~200 ms más), solo atiende peticiones con `Host`
 `localhost`/`127.0.0.1`/`[::1]` y su puerto (contra *DNS rebinding*: una web
 que apunte un dominio suyo a tu máquina), y todo lo que cambia algo
 (POST/DELETE) tiene que venir de la propia página (`Origin`) y llevar un
-token secreto que va dentro del `index.html`. El token se genera una vez y se
+token secreto que va dentro del `index.html` (lo mete el servidor al servirlo). El token se genera una vez y se
 guarda en `.klawmo-token` (ignorado por git), así que reiniciar el servidor
 no deja colgada una pestaña ya abierta.
 
@@ -235,7 +237,13 @@ la fecha de actualización de todo lo que te implica; solo si algo ha cambiado,
 o la última carga completa tiene más de 5 minutos (el estado de los checks no
 cambia la fecha de la PR), rehace la carga completa (~8 llamadas, ~7 s). El
 botón ↻ Actualizar fuerza la carga completa. Luego compara con la foto
-anterior. Avisa de:
+anterior.
+
+**Sin esperas al abrir**: cada carga completa se guarda en `github-cache.json`
+(ignorado por git). Al arrancar el servidor, o al abrir la página, el tablero
+se pinta al momento con lo último que había ("↻ Actualizando con GitHub…"
+arriba) y a los pocos segundos se sustituye por lo nuevo. Lo que cambió
+mientras no mirabas no salta como aviso, igual que en una primera carga. Avisa de:
 PR nueva para revisar, algo nuevo asignado, tu PR aprobada o con cambios
 pedidos, y comentarios/reviews nuevos **de otra persona** en cualquier cosa en
 la que participas (`involves:@me`: autor, asignado, mencionado o has
@@ -277,6 +285,16 @@ El botón **Tema** de la cabecera cambia al momento (fondo incluido) entre
 Solo cambian los colores decorativos: los que significan algo (tipos de issue,
 círculo rojo de avisos, estados de review y checks) son iguales en los dos.
 
+## 🧱 Cómo está hecho
+
+Un servidor de Node sin dependencias (`server.mjs` + `lib/`) que contesta JSON
+en `/api/...`, y una página en `public/` hecha con HTML, CSS y módulos de
+JavaScript que el navegador carga tal cual (sin paso de compilación). Cada
+pestaña tiene su carpeta en `public/js/` y su hoja en `public/css/`.
+
+Mapa completo, quién guarda cada dato y recetas para añadir cosas:
+[`docs/organizacion.md`](docs/organizacion.md).
+
 ## 🚀 Uso
 
 1. Copia la config de ejemplo y edita tus rutas reales:
@@ -288,6 +306,7 @@ círculo rojo de avisos, estados de review y checks) son iguales en los dos.
    npm start
    ```
 3. Abre `http://localhost:7878` (o el puerto que hayas puesto en `config.json`).
+   Si cambias algo de `public/`, reinicia el servidor: la página se lee al arrancar.
 4. Para pararlo, **Ctrl+C**. `wsl.exe` (git y gh en WSL) comparte la consola y
    la deja en modo "crudo", donde Ctrl+C llega como un carácter más en vez de
    como interrupción: por eso el servidor lee él mismo la entrada y se cierra

@@ -2,3 +2,4 @@ config.json
 node_modules/
 review-terminals.json
 .klawmo-token
+github-cache.json

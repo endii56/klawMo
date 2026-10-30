@@ -1,0 +1,333 @@
+/* ---- Pestaña Repo: tablero de columnas ---- */
+.gh-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.gh-toolbar .spacer { flex: 1; }
+.gh-btn { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 7px; padding: 4px 10px; cursor: pointer; font-size: 12px; }
+.gh-btn:hover:not(:disabled) { color: var(--text); border-color: var(--accent); }
+.gh-btn:disabled { opacity: 0.5; cursor: progress; }
+.gh-btn.on { color: var(--green); border-color: rgba(52,211,153,0.45); }
+
+.gh-repo-name { padding: 14px 14px 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.gh-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  padding: 12px 14px 14px;
+  align-items: start;
+}
+/* Con un solo repo el tablero ocupa todo el alto disponible y cada columna hace scroll por
+   dentro; una columna corta sigue midiendo solo lo que necesita. */
+.gh-board.single { height: 100%; grid-template-rows: minmax(0, 100%); }
+.gh-col { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; min-width: 0; display: flex; flex-direction: column; max-height: 100%; min-height: 0; }
+.gh-col > .gh-col-head { flex: none; }
+.gh-board:not(.single) .gh-col-body { max-height: 60vh; }
+/* en pantallas estrechas las columnas se apilan: vuelven a su alto natural */
+@media (max-width: 760px) {
+  .gh-board.single { height: auto; grid-template-rows: none; }
+  .gh-col-body { max-height: 60vh; }
+}
+.gh-col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12.5px; font-weight: 650; border-bottom: 1px solid var(--border); }
+.gh-col-head .count { margin-left: auto; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+.gh-col-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.gh-empty { color: var(--muted); font-size: 12.5px; padding: 6px 2px; }
+.gh-error { color: var(--red); font-size: 12px; padding: 6px 2px; }
+
+.gh-card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 11px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+.gh-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.gh-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gh-card-top { display: flex; align-items: center; gap: 7px; font-size: 11.5px; }
+.gh-card-title { font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+.gh-card-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+
+.gh-kind { font-size: 9.5px; font-weight: 700; letter-spacing: 0.05em; color: var(--muted); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+.gh-kind.kind-pr { color: #60a5fa; border-color: rgba(96,165,250,0.6); }
+.gh-kind.kind-task { color: #fbbf24; border-color: rgba(251,191,36,0.6); }
+.gh-kind.kind-usecase { color: #c084fc; border-color: rgba(192,132,252,0.6); }
+.gh-kind.kind-concern { color: #fb923c; border-color: rgba(251,146,60,0.6); }
+.gh-num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.gh-pill { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.gh-pill.red { color: var(--red); }
+.gh-pill.green { color: var(--green); }
+.gh-pill.gray { color: var(--gray); }
+.gh-pill.draft { color: var(--muted); border: 1px dashed var(--border-strong); border-radius: 999px; padding: 0 7px; }
+.gh-pill.amber { color: #fbbf24; }
+.gh-pill.rereview { color: #c4b5fd; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45); border-radius: 999px; padding: 0 7px; }
+
+/* boton Actualizar mientras recarga a peticion del usuario */
+.gh-btn { display: inline-flex; align-items: center; gap: 7px; }
+.btn-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(var(--accent-rgb),0.25); border-top-color: var(--accent); animation: spin 0.7s linear infinite; }
+.gh-ago { color: var(--muted); white-space: nowrap; margin-left: auto; }
+/* fijar arriba / mandar al final: aparecen al pasar por la tarjeta, o siempre si estan activos */
+.gh-card-actions { display: inline-flex; gap: 2px; }
+.gh-pin-btn {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0;
+  filter: grayscale(1);
+  transition: opacity 0.12s ease, filter 0.12s ease;
+}
+.gh-card:hover .gh-pin-btn, .gh-card:focus-within .gh-pin-btn, .gh-pin-btn.on { opacity: 1; }
+.gh-pin-btn:hover { background: var(--panel-2); border-color: var(--border); filter: none; color: var(--text); }
+.gh-pin-btn.on { filter: none; color: var(--accent); border-color: rgba(var(--accent-rgb),0.4); }
+.gh-pin-btn:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: 1px; }
+.gh-card.pinned { box-shadow: 0 0 0 1px rgba(var(--accent-rgb),0.35), 0 6px 18px -10px rgba(var(--accent-rgb),0.6); }
+/* Use case con sus tasks: hilo morado que baja de la tarjeta del use case y entra en
+   cada task con un codo redondeado. 8px = hueco entre tarjetas; 14px = altura del codo. */
+.gh-stack { display: flex; flex-direction: column; gap: 8px; --thread: rgba(192,132,252,0.5); }
+.gh-stack-children { display: flex; flex-direction: column; gap: 8px; padding-left: 22px; }
+.gh-stack-item { position: relative; }
+.gh-stack-item::before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: -8px;
+  bottom: 0;
+  border-left: 2px solid var(--thread);
+}
+.gh-stack-item:last-child::before { bottom: auto; height: calc(8px + 14px); }
+.gh-stack-item::after {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: 12px;
+  width: 12px;
+  height: 12px;
+  border-left: 2px solid var(--thread);
+  border-bottom: 2px solid var(--thread);
+  border-bottom-left-radius: 9px;
+}
+.gh-stack > .gh-card { border-color: rgba(192,132,252,0.4); }
+.gh-ghost-parent {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 1px dashed rgba(192,132,252,0.45);
+  border-radius: 9px;
+  font-size: 12px;
+  color: var(--muted);
+  background: rgba(192,132,252,0.05);
+}
+.gh-ghost-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Re-review ("te toca"): tramo propio arriba de "Revisadas por mi" y una franja fina en la
+   tarjeta, en el color de acento del tema. Es un estado, no un aviso: sin rojo ni animacion. */
+.gh-col-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.gh-col-divider::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.gh-col-divider.turn { color: var(--accent); }
+.gh-col-divider.turn::after { border-top-color: rgba(var(--accent-rgb),0.35); }
+.gh-col-divider:not(:first-child) { margin-top: 6px; }
+/* re-review: un ↻ junto al numero de la PR (el porque, al pasar el raton) */
+.gh-turn { color: var(--accent); font-weight: 800; font-size: 13px; line-height: 1; cursor: help; }
+
+/* Bloqueada: franja roja con rayas tipo cinta de obra (color fijo, igual en todos los temas:
+   tiene significado propio) */
+.gh-card.blocked { border-top-color: rgba(239,68,68,0.6); border-right-color: rgba(239,68,68,0.3); border-bottom-color: rgba(239,68,68,0.3); }
+.gh-blocked-band {
+  margin: -9px -11px 2px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fecaca;
+  background:
+    repeating-linear-gradient(135deg, rgba(239,68,68,0.22) 0 8px, rgba(239,68,68,0.1) 8px 16px);
+  border-bottom: 1px solid rgba(239,68,68,0.45);
+  border-radius: 8px 8px 0 0;
+}
+.gh-blocked-band span { font-weight: 500; color: #fca5a5; }
+.gh-linked-parent { margin: 4px 0 0 14px; color: var(--muted); }
+
+/* Cerrada: la issue de la PR (o su padre) ya esta cerrada. Neutra: no es un problema, solo
+   que la PR probablemente sobra. Igual en todos los temas. */
+.gh-closed-band {
+  margin: -9px -11px 2px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #d4d4d8;
+  background: rgba(161,161,170,0.14);
+  border-bottom: 1px solid rgba(161,161,170,0.3);
+  border-radius: 8px 8px 0 0;
+}
+.gh-closed-band span { font-weight: 500; color: #a1a1aa; }
+.gh-blocked-band + .gh-closed-band { margin-top: -2px; border-radius: 0; }
+.gh-pill.closed-state { color: #d4d4d8; background: rgba(161,161,170,0.16); border: 1px solid rgba(161,161,170,0.35); border-radius: 999px; padding: 0 7px; }
+.gh-pill.blocked-status { color: #fecaca; background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5); border-radius: 999px; padding: 0 7px; }
+.demo-note { color: #fbbf24; }
+
+/* ---- Review en curso: un trazo de luz que recorre el borde + franja con la fase ----
+   Es un rectangulo SVG con el mismo redondeo que la tarjeta: con pathLength=100 el trazo
+   (stroke-dasharray) avanza por el perimetro a velocidad constante, tambien en las esquinas
+   (un degradado conico "girando" iba rapido en unos lados y lento en otros). La duracion de
+   cada fase y el retraso negativo que pone el JS (segun el reloj) hacen que, aunque se repinte
+   la tarjeta, el trazo siga donde iba en vez de saltar al principio. */
+.gh-review-ring {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 0 4px rgba(var(--accent-rgb),0.55));
+}
+.gh-review-ring rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 9px;
+  fill: none;
+  stroke-width: 2px;
+}
+.gh-review-ring .track { stroke: rgba(var(--accent-rgb),0.18); }
+.gh-review-ring .run {
+  stroke: url(#klawReviewGrad);
+  stroke-linecap: round;
+  stroke-dasharray: 24 76;
+  animation: ring-run var(--ring-period, 3s) linear infinite;
+}
+@keyframes ring-run { to { stroke-dashoffset: -100; } }
+
+/* Review lista (el agente ha terminado, te espera): el trazo para y el reborde queda en verde
+   ("listo", igual en todos los temas para distinguirse del acento), con destellos que aparecen
+   y se apagan a ratos; cada vez que uno se apaga, el JS lo mueve a otro punto al azar. */
+.gh-review-ring.ready { filter: drop-shadow(0 0 3px rgba(52,211,153,0.45)); }
+.gh-review-ring.ready .track { stroke: rgba(52,211,153,0.6); }
+.gh-review-ring .spark {
+  stroke: #d1fae5;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-dasharray: 3 97;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px #34d399) drop-shadow(0 0 6px rgba(52,211,153,0.8));
+  animation: spark var(--spark-period, 3s) ease-in-out infinite;
+}
+@keyframes spark {
+  0%, 100% { opacity: 0; stroke-dasharray: 0.5 99.5; }
+  45%, 55% { opacity: 1; stroke-dasharray: 4 96; }
+}
+.gh-review-band.waiting { color: var(--green); background: rgba(52,211,153,0.12); border-bottom-color: rgba(52,211,153,0.3); }
+@media (prefers-reduced-motion: reduce) {
+  .gh-review-ring .run { animation: none; stroke-dasharray: none; }
+  .gh-review-ring .spark { display: none; }
+}
+.gh-notif { z-index: 2; }
+.gh-review-band {
+  margin: -9px -11px 2px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb),0.12);
+  border-bottom: 1px solid rgba(var(--accent-rgb),0.25);
+  border-radius: 8px 8px 0 0;
+}
+.gh-review-band span { color: var(--muted); font-weight: 500; }
+.gh-blocked-band + .gh-review-band, .gh-closed-band + .gh-review-band { margin-top: -2px; border-radius: 0; }
+.gh-review-btn {
+  margin-left: auto;
+  background: rgba(var(--accent-rgb),0.1);
+  border: 1px solid rgba(var(--accent-rgb),0.45);
+  color: var(--accent);
+  border-radius: 7px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gh-review-btn:hover:not(:disabled) { background: rgba(var(--accent-rgb),0.2); }
+.gh-review-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gh-card.sunk { opacity: 0.5; }
+.gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
+.gh-open { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 0 5px; font-size: 13px; }
+.gh-open:hover { color: var(--accent); background: var(--panel-2); }
+/* Fila de arriba de la tarjeta: la hora va pegada a la derecha. A su izquierda, chincheta, ⤓
+   y la flecha a GitHub, que mientras estan ocultos no ocupan sitio (max-width: 0) y al pasar
+   por encima (o con el foco del teclado) se despliegan hacia la izquierda sin mover la hora.
+   La chincheta o ⤓ activos se ven siempre. */
+.gh-card-top .gh-top-spacer { flex: 1; }
+.gh-card-top .gh-ago { margin-left: 0; }
+.gh-card .gh-open,
+.gh-card .gh-pin-btn:not(.on) {
+  max-width: 0;
+  padding-left: 0;
+  padding-right: 0;
+  border-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-width 0.15s ease, opacity 0.12s ease, padding 0.15s ease;
+}
+.gh-card:hover .gh-open, .gh-card:focus-within .gh-open,
+.gh-card:hover .gh-pin-btn:not(.on), .gh-card:focus-within .gh-pin-btn:not(.on) {
+  max-width: 28px;
+  padding-left: 4px;
+  padding-right: 4px;
+  border-width: 1px;
+  opacity: 1;
+}
+.gh-card .gh-open { border-style: solid; border-color: transparent; }
+.gh-card-actions { gap: 0; }
+/* en tactil no hay "pasar por encima": todo visible */
+@media (hover: none) {
+  .gh-card .gh-open, .gh-card .gh-pin-btn:not(.on) { max-width: 28px; padding-left: 4px; padding-right: 4px; border-width: 1px; opacity: 1; }
+}
+
+/* ---- Colores de las PR segun sus reviews ---- */
+.gh-card.rv-approved { border-left: 3px solid var(--green); background: linear-gradient(90deg, rgba(52,211,153,0.07), var(--panel) 45%); }
+.gh-card.rv-commented { border-left: 3px solid #fbbf24; background: linear-gradient(90deg, rgba(251,191,36,0.07), var(--panel) 45%); }
+.gh-card.rv-changes { border-left: 3px solid var(--red); background: linear-gradient(90deg, rgba(248,113,113,0.08), var(--panel) 45%); }
+
+/* ---- Circulo rojo de notificacion en la esquina de la tarjeta ---- */
+.gh-card { position: relative; }
+.gh-notif {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--panel-2), 0 2px 8px rgba(239,68,68,0.55);
+}
+.gh-col-body { padding-top: 14px; } /* hueco para que el circulo de la primera tarjeta no se corte */

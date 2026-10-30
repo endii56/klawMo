@@ -182,7 +182,7 @@ como ejecutar comandos en tu máquina. Por eso:
 
 - **Solo tu máquina:** escucha en `127.0.0.1` y `::1`; desde la red no se llega.
 - **Token:** se genera una vez y se guarda en `.klawmo-token` (ignorado por
-  git). Va dentro del `index.html`, así que solo lo conoce la propia página.
+  git). Va dentro del `public/index.html` que sirve el servidor, así que solo lo conoce la propia página.
   Al reiniciar el servidor sigue siendo el mismo: una pestaña ya abierta sigue
   funcionando.
 - **Texto:** se quitan los caracteres de control; máximo 10 000 caracteres.
@@ -194,9 +194,12 @@ como ejecutar comandos en tu máquina. Por eso:
 |---|---|
 | `lib/chat.mjs` | Convierte el `.jsonl` de la sesión en mensajes del chat (incremental) |
 | `lib/orca.mjs` | Lanza la review, localiza su pestaña y le manda texto/teclas |
-| `lib/sessions.mjs` | Reviews en curso (`getReviewActivity`) y ruta del `.jsonl` de una sesión |
-| `server.mjs` | Cerrojos de seguridad, endpoints `/api/repo/<repo>/review/<PR>/{chat,send,key,focus}` y precalentado |
-| `index.html` | Ventana partida, chat, copia en `localStorage` |
+| `lib/sessions.mjs` | Reviews en curso (`getReviewActivity`) y ruta del `.jsonl` de una sesión (se ejecuta en un hilo aparte: `lib/sessions-worker.mjs`) |
+| `server.mjs` | Cerrojos de seguridad (Host, Origin, token) |
+| `lib/routes.mjs` | Endpoints `/api/repo/<repo>/review/<PR>/{chat,send,key,focus}` y precalentado |
+| `public/js/repo/chat.js` | Chat: sondeo, envío, teclas, copia en `localStorage` |
+| `public/js/repo/chat-markdown.js` | Markdown de las respuestas de Claude |
+| `public/js/repo/modal.js` | Ventana partida (abre y cierra el chat junto con la PR) |
 | `review-terminals.json` | PR → pestaña de Orca de las reviews lanzadas desde klawMo (ignorado por git) |
 | `.klawmo-token` | Token secreto (ignorado por git) |
 

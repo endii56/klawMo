@@ -1,0 +1,251 @@
+* { box-sizing: border-box; }
+/* "hidden" siempre gana: si no, un display: flex/inline-block de una clase lo pisa */
+[hidden] { display: none !important; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+  margin: 0;
+  /* fallback si no hay WebGL: el canvas del fondo animado se pinta encima */
+  background: var(--bg-base);
+  color: var(--text);
+}
+#bgCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  display: block;
+}
+/* La pagina mide exactamente lo que la ventana: cabecera y pestañas fijas, la tarjeta activa
+   se estira hasta abajo y lo que no cabe hace scroll DENTRO de ella. Asi la pagina en si
+   nunca tiene scroll de sobra. */
+.wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 28px 24px 24px;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.wrap > header, .wrap > .tabs { flex: none; }
+.wrap > .card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wrap > .card > :not(.table-scroll):not(#branchesContent):not(#repoContent) { flex: none; }
+#branchesContent, #repoContent { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand .logo { width: 38px; height: 38px; flex: none; filter: drop-shadow(0 4px 14px rgba(217,119,87,0.35)); }
+h1 { font-size: 18px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+.subtitle { color: var(--muted); font-size: 13px; }
+
+.stats { display: flex; gap: 10px; flex-wrap: wrap; }
+.stat {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 14px;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+}
+.stat b { color: var(--text); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 20px 60px -30px rgba(0,0,0,0.6);
+}
+
+.table-scroll { overflow: auto; }
+.wrap > .card > .table-scroll { flex: 1; min-height: 0; overscroll-behavior: contain; }
+/* en Ramas hace scroll #branchesContent: si cada tabla fuese su propio contenedor de
+   scroll, su cabecera (position: sticky) dejaria de quedarse fija arriba */
+#branchesContent .table-scroll { overflow: visible; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { text-align: left; padding: 12px 14px; white-space: nowrap; }
+thead th {
+  color: var(--muted);
+  font-weight: 550;
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+}
+tbody tr { border-bottom: 1px solid var(--border); transition: background 0.12s ease; }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: var(--panel-2); }
+
+/* la columna de acciones queda fija a la derecha: siempre visible aunque la tabla
+   tenga que hacer scroll horizontal en pantallas estrechas */
+.actions-col {
+  position: sticky;
+  right: 0;
+  background: var(--panel);
+  box-shadow: -8px 0 12px -8px rgba(0,0,0,0.5);
+}
+tbody tr:hover .actions-col { background: var(--panel-2); }
+thead .actions-col { background: var(--panel-2); }
+
+.dot { font-size: 9px; margin-right: 6px; vertical-align: 1px; }
+.state-active { color: var(--green); }
+.state-idle { color: var(--gray); }
+.state-label { font-size: 11px; font-weight: 600; }
+
+.col-session { max-width: 260px; }
+.project { display: flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 260px; }
+.project .path, .project .branch { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.project .path { font-weight: 560; }
+.project .branch { color: var(--muted); font-size: 11px; }
+
+.chip {
+  display: inline-block;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+.ago { color: var(--muted); }
+
+.del-btn {
+  border: 1px solid rgba(248,113,113,0.3);
+  background: rgba(248,113,113,0.08);
+  color: var(--red);
+  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  transition: all 0.12s ease;
+}
+.del-btn:hover:not(:disabled) { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+.del-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.select-all { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+.toolbar-right { display: flex; align-items: center; gap: 12px; }
+.row-check, .select-all input { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+
+.bulk-del-btn {
+  border: 1px solid rgba(248,113,113,0.3);
+  background: rgba(248,113,113,0.1);
+  color: var(--red);
+  border-radius: 8px;
+  padding: 6px 12px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: all 0.12s ease;
+}
+.bulk-del-btn:hover:not(:disabled) { background: rgba(248,113,113,0.22); border-color: rgba(248,113,113,0.6); }
+.bulk-del-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.empty { padding: 60px 20px; text-align: center; color: var(--muted); }
+.empty .big { font-size: 28px; margin-bottom: 10px; }
+
+/* ---- Avisos dentro de la pagina ---- */
+.toasts { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 95; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.toast {
+  background: var(--panel);
+  border: 1px solid rgba(var(--accent-rgb),0.5);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 12.5px;
+  box-shadow: 0 12px 40px -12px rgba(0,0,0,0.7);
+  cursor: pointer;
+  animation: drawer-in 0.18s ease-out;
+}
+.toast b { display: block; margin-bottom: 2px; }
+.toast span { color: var(--muted); }
+
+.copy-btn {
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--muted);
+  border-radius: 7px;
+  width: 26px;
+  height: 26px;
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+  transition: all 0.12s ease;
+}
+.copy-btn:hover:not(:disabled) { background: var(--border); color: var(--text); }
+.copy-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.folder-btn { width: 30px; height: 30px; font-size: 14px; }
+.row-actions { display: flex; gap: 6px; align-items: center; }
+.copy-btn.copied { color: var(--green); border-color: rgba(52,211,153,0.5); }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5,6,9,0.72);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.overlay[hidden] { display: none; }
+.overlay-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-width: 260px;
+  box-shadow: 0 20px 60px -20px rgba(0,0,0,0.7);
+}
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.overlay-text { font-size: 13px; color: var(--text); }
+.progress-track {
+  width: 100%;
+  height: 6px;
+  background: var(--panel-2);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  width: 0%;
+  transition: width 0.15s ease;
+}
+
+::-webkit-scrollbar { height: 8px; width: 8px; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 8px; }
+</style>

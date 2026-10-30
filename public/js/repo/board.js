@@ -1,0 +1,156 @@
+// Pestaña Repo: el tablero (columnas, use cases con sus tasks, orden) y los clics sobre las tarjetas.
+
+import { escapeHtml, formatAgo } from '../core/format.js';
+import { loadingHtml } from '../core/ui.js';
+import { closedIssues, kindTag, renderCard } from './cards.js';
+import { GH_COLUMNS, itemKey } from './constants.js';
+import { githubData, githubItems, githubLoadedAt, githubRefreshError, githubStale, refreshNow } from './data.js';
+import { demoNote } from './demo.js';
+import { openModal } from './modal.js';
+import { toggleNotify } from './notify.js';
+import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
+import { reviewableKeys, startReview } from './reviews.js';
+import { markSeen } from './seen.js';
+
+// ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
+
+const isUseCase = (type) => (type || '').toLowerCase().replace(/[^a-z]/g, '') === 'usecase';
+
+// Cuando el use case de una task no esta en la columna (no es tuyo, o esta cerrado) se
+// pinta una cabecera "fantasma" con su numero y titulo, para no perder el contexto.
+function renderGhostParent(parent) {
+  const state = parent.state === 'CLOSED' ? 'cerrado' : 'abierto';
+  return `
+    <div class="gh-ghost-parent" title="Este ${escapeHtml(parent.type || 'issue')} no está en tu columna (${state}, no asignado a ti)">
+      ${kindTag({ kind: 'issue', issueType: parent.type })}
+      <span class="gh-num">#${parent.number}</span>
+      <span class="gh-ghost-title">${escapeHtml(parent.title)}</span>
+      <span class="ago">${state}</span>
+      <a class="gh-open" href="${escapeHtml(parent.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
+    </div>`;
+}
+
+function renderStack(repo, group) {
+  const head = group.head ? renderCard(itemKey(repo.repoLabel, group.head), group.head) : renderGhostParent(group.ghost);
+  const children = group.children
+    .map((child) => `<div class="gh-stack-item">${renderCard(itemKey(repo.repoLabel, child), child)}</div>`)
+    .join('');
+  return `<div class="gh-stack">${head}<div class="gh-stack-children">${children}</div></div>`;
+}
+
+// Tarjetas de la columna en orden: las tasks de un mismo use case van juntas bajo el, y el
+// grupo se coloca donde toque a su miembro mejor colocado (si fijas una task arriba, sube
+// todo su use case). Un use case sin tasks en la columna sale como tarjeta normal.
+function columnCards(repo, items) {
+  const groupOf = (item) => (item.parent && isUseCase(item.parent.type) ? item.parent.number
+    : isUseCase(item.issueType) ? item.number : null);
+  const groups = new Map();
+  for (const item of items) {
+    const g = groupOf(item);
+    if (g === null) continue;
+    if (!groups.has(g)) groups.set(g, { head: null, ghost: null, children: [] });
+    const group = groups.get(g);
+    if (item.number === g) group.head = item;
+    else {
+      group.children.push(item);
+      group.ghost ??= item.parent;
+    }
+  }
+  const emitted = new Set();
+  const parts = [];
+  for (const item of items) {
+    const g = groupOf(item);
+    const group = g === null ? null : groups.get(g);
+    if (!group || group.children.length === 0) {
+      parts.push(renderCard(itemKey(repo.repoLabel, item), item));
+    } else if (!emitted.has(g)) {
+      emitted.add(g);
+      parts.push(renderStack(repo, group));
+    }
+  }
+  return parts.join('');
+}
+
+function renderColumn(repo, { key, title, empty }) {
+  const section = repo[key];
+  const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? (closedIssues(item).length ? CLOSED_RANK : 1);
+  // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
+  const sorted = [...section.items].sort((a, b) => rank(a) - rank(b));
+  for (const item of sorted) githubItems.set(itemKey(repo.repoLabel, item), item);
+  // En "Revisadas por mi", las re-reviews van arriba en su propio tramo: te toca a ti
+  const turn = sorted.filter((i) => i.reReview);
+  const cards = turn.length === 0
+    ? columnCards(repo, sorted)
+    : `<div class="gh-col-divider turn">↻ Te toca revisar</div>${columnCards(repo, turn)}`
+      + (turn.length < sorted.length ? `<div class="gh-col-divider">Esperando a otros</div>${columnCards(repo, sorted.filter((i) => !i.reReview))}` : '');
+  const error = section.error ? `<div class="gh-error">No se pudo cargar del todo: ${escapeHtml(section.error)}</div>` : '';
+  return `
+    <section class="gh-col">
+      <div class="gh-col-head">${title}<span class="count">${section.items.length}</span></div>
+      <div class="gh-col-body" data-col="${escapeHtml(`${repo.repoLabel}:${key}`)}">${error}${cards || (section.error ? '' : `<div class="gh-empty">${empty}</div>`)}</div>
+    </section>`;
+}
+
+export function renderGithub() {
+  renderGithubStatus();
+  const content = document.getElementById('repoContent');
+  if (!githubData) {
+    content.innerHTML = loadingHtml('Cargando lo pendiente en GitHub…');
+    return;
+  }
+  if (githubData.length === 0) {
+    content.innerHTML = '<div class="empty"><div class="big">🌿</div>No hay repos configurados. Añade "repos" en config.json.</div>';
+    return;
+  }
+  githubItems.clear();
+  // tarjetas con boton "🔍 Revisar": las que me piden review y las re-reviews ("te toca")
+  reviewableKeys.clear();
+  for (const repo of githubData) {
+    for (const item of [...repo.reviewRequested.items, ...repo.reviewed.items.filter((i) => i.reReview)]) {
+      reviewableKeys.add(itemKey(repo.repoLabel, item));
+    }
+  }
+  // se repinta todo (cada actualizacion, al fijar...): se guarda y restaura el scroll de cada
+  // columna para que no vuelva arriba sola
+  const scrolls = new Map([...content.querySelectorAll('.gh-col-body')].map((el) => [el.dataset.col, el.scrollTop]));
+  const outerScroll = content.scrollTop;
+  const showRepoName = githubData.length > 1;
+  content.innerHTML = githubData.map((repo) => `
+    ${showRepoName ? `<div class="gh-repo-name">${escapeHtml(repo.repoLabel)}</div>` : ''}
+    <div class="gh-board${showRepoName ? '' : ' single'}">${GH_COLUMNS.map((col) => renderColumn(repo, col)).join('')}</div>`).join('');
+  for (const el of content.querySelectorAll('.gh-col-body')) {
+    if (scrolls.has(el.dataset.col)) el.scrollTop = scrolls.get(el.dataset.col);
+  }
+  content.scrollTop = outerScroll;
+}
+
+// Sin "actualizado hace…": solo se dice algo si la ultima actualizacion fallo, o si lo que se ve
+// es lo guardado de la ultima vez y se esta actualizando (servidor recien arrancado).
+export function renderGithubStatus() {
+  const status = document.getElementById('ghStatus');
+  status.innerHTML = githubRefreshError && githubLoadedAt
+    ? `<span style="color: var(--red)" title="${escapeHtml(githubRefreshError)}">⚠ no se pudo actualizar; mostrando lo de hace ${formatAgo(githubLoadedAt)}</span>`
+    : githubStale ? '<span class="ago">↻ Actualizando con GitHub…</span>'
+    : demoNote ? `<span class="demo-note">🧪 ${escapeHtml(demoNote)}</span>` : '';
+}
+
+const repoContent = document.getElementById('repoContent');
+repoContent.addEventListener('click', (e) => {
+  const card = e.target.closest('.gh-card');
+  if (!card) return;
+  const reviewBtn = e.target.closest('.gh-review-btn');
+  if (reviewBtn) { startReview(card.dataset.key, reviewBtn); return; }
+  const pinBtn = e.target.closest('.gh-pin-btn');
+  if (pinBtn) { togglePin(card.dataset.key, pinBtn.dataset.pin, pinBtn); return; }
+  // ↗ abre GitHub sin abrir la ventana, pero cuenta como "visto"
+  if (e.target.closest('a')) { markSeen(card.dataset.key); return; }
+  openModal(card.dataset.key);
+});
+repoContent.addEventListener('keydown', (e) => {
+  const card = e.target.closest('.gh-card');
+  if (!card || e.target !== card || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  openModal(card.dataset.key);
+});
+document.getElementById('ghRefreshBtn').addEventListener('click', refreshNow);
+document.getElementById('ghNotifyBtn').addEventListener('click', toggleNotify);

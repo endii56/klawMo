@@ -1,0 +1,142 @@
+// Pestaña Repo: HTML de una tarjeta (tipo, numero, ↻, franjas de bloqueada/cerrada, pastillas, Revisar).
+
+import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
+import { MY_REVIEW, REVIEW_STATES } from './constants.js';
+import { pinButtons, pins } from './pins.js';
+import { activeReview, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
+import { unseen } from './seen.js';
+
+// ---- Tarjetas y columnas ----
+
+export function reviewPill(item) {
+  const st = REVIEW_STATES[item.review?.state];
+  if (!st) return '';
+  const label = item.review.state === 'commented' && item.review.approvals
+    ? `${item.review.approvals} aprobación${item.review.approvals > 1 ? 'es' : ''}`
+    : st.label;
+  return `<span class="gh-pill ${st.cls}">${label}</span>`;
+}
+
+// En la tarjeta solo lo que hace falta para decidir si abrirla. El color de fondo ya dice si
+// esta aprobada (verde), solo comentada (amarillo) o con cambios pedidos (rojo).
+// En la tarjeta, "cambios pedidos" solo sale si los has pedido tu (y entonces sobra el "tú ✗");
+// si los ha pedido otra persona la tarjeta sigue roja, pero sin la etiqueta. Los checks no van
+// en la tarjeta: estan en la ventana de la PR.
+function cardPills(item) {
+  const pills = [];
+  if (item.kind === 'pr') {
+    if (item.isDraft) pills.push('<span class="gh-pill draft" title="PR en borrador: todavía no está lista para revisar">✏️ borrador</span>');
+    const iRequestedChanges = item.myReview === 'CHANGES_REQUESTED';
+    if (item.review?.state !== 'changes' || iRequestedChanges) pills.push(reviewPill(item));
+    if (item.myReview && MY_REVIEW[item.myReview] && !iRequestedChanges) pills.push(`<span class="gh-pill ${item.myReview === 'COMMENTED' ? 'amber' : 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
+  }
+  if (item.subIssues) {
+    const { completed, total } = item.subIssues;
+    pills.push(`<span class="gh-pill ${completed === total ? 'green' : 'gray'}" title="Tasks (sub-issues) completadas">🧩 ${completed}/${total}</span>`);
+  }
+  if (item.activity.count) pills.push(`<span title="Comentarios y reviews">💬 ${item.activity.count}</span>`);
+  const openThreads = (item.threads || []).filter((t) => !t.resolved).length;
+  if (openThreads) pills.push(`<span class="gh-pill amber" title="Hilos de comentarios en el código sin resolver">🧵 ${openThreads}</span>`);
+  return pills.join('');
+}
+
+// Etiqueta de tipo: PR (azul) o el tipo de issue de GitHub (Issue Types): Task en amarillo,
+// Use Case en morado, Concern en naranja; cualquier otro tipo sale en gris con su nombre, y una
+// issue sin tipo como "ISSUE".
+export function kindTag(item) {
+  if (item.kind === 'pr') return '<span class="gh-kind kind-pr">PR</span>';
+  const name = item.issueType || 'Issue';
+  const slug = name.toLowerCase().replace(/[^a-z]/g, '');
+  return `<span class="gh-kind kind-${slug}" title="Tipo de issue: ${escapeHtml(name)}">${escapeHtml(name.toUpperCase())}</span>`;
+}
+
+// Franja de "te toca": re-review (ya la revisaste y te han vuelto a pedir review). Es un
+// estado de la tarjeta, no un aviso: sin rojo, sin contador, sin animacion.
+const MY_LAST_REVIEW = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' };
+function turnIcon(item) {
+  if (!item.reReview) return '';
+  const why = MY_LAST_REVIEW[item.myReview];
+  return `<span class="gh-turn" title="Te toca revisarla de nuevo${why ? ` · ${why}` : ''}" aria-label="Te toca revisarla de nuevo">↻</span>`;
+}
+
+// Franja de "bloqueada": la PR cierra alguna issue cuyo Status en el tablero de Projects es
+// "Blocked", o cuyo padre (p. ej. el use case de la task) lo esta. Va arriba del todo (por
+// encima de "te toca"): es lo primero que hay que saber.
+// Devuelve [{ issue: la que esta en Blocked, via: la issue de la PR si el bloqueo viene del padre }]
+function blockedIssues(item) {
+  if (item.kind !== 'pr') return [];
+  const out = [];
+  for (const linked of item.linkedIssues || []) {
+    if (linked.blocked) out.push({ issue: linked, via: null });
+    else if (linked.parent?.blocked) out.push({ issue: linked.parent, via: linked });
+  }
+  return out;
+}
+
+function blockedBand(item) {
+  const blocked = blockedIssues(item);
+  if (blocked.length === 0) return '';
+  const list = blocked.map(({ issue }) => `#${issue.number}`).join(', ');
+  const title = blocked.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) está en Blocked`
+    + (via ? ` — es el padre de #${via.number}, que cierra esta PR` : '')).join('\n');
+  return `<div class="gh-blocked-band" title="${escapeHtml(title)}">⛔ Bloqueada <span>· ${escapeHtml(list)}</span></div>`;
+}
+
+// Franja de "cerrada": la issue que cierra la PR, o su padre, ya esta cerrada (la PR
+// probablemente sobra). Neutra, sin rojo: no es un problema. Ademas la tarjeta baja sola al
+// final de su columna (ver PIN_RANK), sin parecer "mandada al final" por ti.
+// Devuelve [{ issue: la que esta cerrada, via: la issue de la PR si es su padre }]
+export function closedIssues(item) {
+  if (item.kind !== 'pr') return [];
+  const out = [];
+  for (const linked of item.linkedIssues || []) {
+    if (linked.state === 'CLOSED') out.push({ issue: linked, via: null });
+    else if (linked.parent?.state === 'CLOSED') out.push({ issue: linked.parent, via: linked });
+  }
+  return out;
+}
+
+// "Use case cerrado", "Task cerrada"... con el genero de cada tipo
+const FEMININE_TYPES = new Set(['task', 'issue']);
+function closedLabel(type) {
+  const name = (type || 'issue').toLowerCase();
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} cerrad${FEMININE_TYPES.has(name) ? 'a' : 'o'}`;
+}
+
+function closedBand(item) {
+  const closed = closedIssues(item);
+  if (closed.length === 0) return '';
+  const text = closed.map(({ issue }) => `${closedLabel(issue.type)} <span>· #${issue.number}</span>`).join(', ');
+  const title = closed.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) está cerrada`
+    + (via ? ` — es el padre de #${via.number}, que cierra esta PR` : '')).join('\n') + '\nPor eso la PR va al final de la columna.';
+  return `<div class="gh-closed-band" title="${escapeHtml(title)}">🔒 ${text}</div>`;
+}
+
+export function renderCard(key, item) {
+  const news = unseen.get(key) || [];
+  const n = news.length;
+  const newsTitle = news.map((e) => `• ${e.text}`).join('\n');
+  const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
+  const pin = pins.get(key) === 'top' ? ' pinned' : pins.get(key) === 'bottom' ? ' sunk' : '';
+  const review = activeReview(key, item);
+  const reviewCls = review ? ` reviewing ${review.phase}` : '';
+  return `
+    <div class="gh-card${color}${pin}${blockedIssues(item).length ? ' blocked' : ''}${reviewCls}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
+      ${n ? `<span class="gh-notif" title="${escapeHtml(newsTitle)}">${n > 9 ? '9+' : n}</span>` : ''}
+      ${review ? reviewRing(review) : ''}
+      ${blockedBand(item)}
+      ${closedBand(item)}
+      ${review ? reviewBand(review) : ''}
+      <div class="gh-card-top">
+        ${kindTag(item)}
+        <span class="gh-num">#${item.number}</span>
+        ${turnIcon(item)}
+        <span class="gh-top-spacer"></span>
+        ${pinButtons(key)}
+        <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
+        <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
+      </div>
+      <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}</div>
+    </div>`;
+}

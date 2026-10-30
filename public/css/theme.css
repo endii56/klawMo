@@ -1,0 +1,54 @@
+/* Tema por defecto "Classic" (azul). Los colores con significado propio NO dependen del tema:
+   tipos (PR/TASK/USE CASE/CONCERN), circulo rojo de avisos, estados de review y checks. */
+:root {
+  color-scheme: dark;
+  --bg-base: #0e1032;
+  --panel: #12151c;
+  --panel-rgb: 18,21,28;
+  --panel-2: #171b24;
+  --border: #232836;
+  --border-strong: #3a4256;
+  --text: #e7e9ee;
+  --muted: #8891a3;
+  --accent: #7c9cff;
+  --accent-rgb: 124,156,255;
+  --on-accent: #fff;
+  --on-accent-shadow: 0 1px 2px rgba(0,0,0,0.35);
+  --grad-a: #5b7cfa;
+  --grad-b: #8b5cf6;
+  --grad-b-rgb: 139,92,246;
+  --grad-c: #2dd4bf;
+  --grad-c-rgb: 45,212,191;
+  --link: #6ea8fe;
+  --md-text: #d1d7e0;
+  --code-inline-bg: rgba(110,118,129,0.25);
+  --code-block-bg: #0d1117;
+  --diff-ctx: #8b949e;
+  --badge-neutral: #9aa3b5;
+  --green: #34d399;
+  --gray: #5b6472;
+  --red: #f87171;
+  --radius: 12px;
+}
+/* Tema "540": negro y amarillo */
+:root[data-theme="amarillo"] {
+  --bg-base: #0a0a0a;
+  --panel: #0f0f0f;
+  --panel-rgb: 15,15,15;
+  --panel-2: #171717;
+  --border: #2c2a24;
+  --border-strong: #57513b;
+  --text: #f5f5f4;
+  --muted: #a8a59a;
+  --accent: #facc15;
+  --accent-rgb: 250,204,21;
+  --on-accent: #141100;
+  --on-accent-shadow: none;
+  --grad-a: #fde047;
+  --grad-b: #facc15;
+  --grad-b-rgb: 250,204,21;
+  --grad-c: #f59e0b;
+  --grad-c-rgb: 245,158,11;
+  --link: #fde047;
+  --gray: #6e6b61;
+}

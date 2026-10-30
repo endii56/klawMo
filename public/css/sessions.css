@@ -1,0 +1,13 @@
+.searchbar { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.search-input {
+  width: 100%;
+  max-width: 340px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  color: var(--text);
+  font-size: 13px;
+}
+.search-input::placeholder { color: var(--muted); }
+.search-input:focus { outline: none; border-color: var(--accent); }
