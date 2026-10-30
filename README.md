@@ -69,11 +69,17 @@ cuatro columnas:
   re-reviews van a "Revisadas por mí").
 - **🚀 Mis PRs** abiertas, con las que tienen *cambios pedidos* arriba.
 - **🔎 Revisadas por mí**: PRs abiertas de otros que ya has revisado
-  (`reviewed-by:@me`), por si te han contestado o han cambiado algo. Si te
+  (`reviewed-by:@me`) o en las que has comentado (`commenter:@me`, con "Tú 💬"
+  en amarillo;
+  salvo que te pidan review y aún no la hayas hecho: esas siguen en "Me piden
+  review"), por si te han contestado o han cambiado algo. Tu review se saca
+  del historial completo y no de `latestReviews`, porque GitHub te quita de
+  ahí cuando te vuelven a pedir review. Si te
   vuelven a pedir review de una que ya revisaste (**re-review**, p. ej. tras
   pedir cambios), se queda aquí pero sube a un tramo propio **"↻ Te toca
-  revisar"** (el resto, debajo, en "Esperando a otros") y la tarjeta lleva una
-  franja "↻ Te toca revisarla de nuevo · pediste cambios". Es un estado, no un
+  revisar"** (el resto, debajo, en "Esperando a otros") y la tarjeta lleva un
+  **↻** junto al número (al pasar el ratón: "Te toca revisarla de nuevo ·
+  pediste cambios"). Es un estado, no un
   aviso; el aviso salta una vez cuando llega. Para verlo sin esperar a que
   pase de verdad: `http://localhost:7878/?demo=rereview` lo simula en tu
   navegador sobre una de tus PRs revisadas (solo en tu navegador: no toca
@@ -86,10 +92,13 @@ en naranja; otros tipos salen en gris con su nombre, y una issue sin tipo como
 ISSUE.
 
 Las de dependabot no salen. Cada tarjeta es mínima (tipo y número, título,
-autor, estado, tu última review, checks, comentarios, hilos sin resolver).
-Las PRs se colorean según sus reviews (de personas: no cuentan bots como
-Copilot ni el propio autor): **verde** aprobada, **amarillo** solo comentarios
-(o aprobaciones que aún no bastan), **rojo** cambios pedidos.
+autor, estado, tu última review, comentarios, hilos sin resolver; los checks
+están en la ventana de la PR). Las PRs se colorean según sus reviews (de
+personas: no cuentan bots como Copilot ni el propio autor): **verde**
+aprobada, **amarillo** solo comentarios (o aprobaciones que aún no bastan),
+**rojo** cambios pedidos. La etiqueta "cambios pedidos" solo sale si los has
+pedido tú (y entonces sobra el "Tú ✗"); si los ha pedido otra persona la
+tarjeta sigue roja, pero sin la etiqueta.
 
 **Lanzar una review (🔍 Revisar)**: las tarjetas de "Me piden review" y las
 re-reviews ("↻ Te toca revisar") tienen un botón que abre en **Orca** una
@@ -199,7 +208,11 @@ quita. Se guarda en el navegador, así que sobrevive a recargas y a las
 actualizaciones automáticas (que además ya no te mueven el scroll de las
 columnas).
 
-Al hacer clic (o Enter) se abre una **ventana centrada** con el detalle
+Al hacer clic (o Enter), la tarjeta **se convierte en la ventana**: sale de su
+posición y tamaño y crece hasta el centro con un pequeño rebote, un brillo del
+degradado del tema recorre el borde, el contenido entra en cascada y el chat
+de la review, desde la derecha; al cerrar vuelve a encogerse hacia su tarjeta
+(sin animaciones si el sistema pide movimiento reducido). Es una **ventana centrada** con el detalle
 (ramas, revisores y qué hizo cada uno, checks que fallan, tamaño del cambio,
 etiquetas, fechas), la **descripción** y la **conversación** como una sola
 **línea de tiempo**: un raíl vertical con el avatar de cada persona como nodo.
@@ -231,7 +244,7 @@ comentarios ni de bots (copilot, dependabot, github-actions). De las PRs de
 **Me piden review** solo avisa cuando llegan, no de sus comentarios. Si llega
 una que ya habías revisado (p. ej. pediste cambios y el autor vuelve a pedirte
 review), es una **re-review**: el aviso dice "te pide que vuelvas a revisar
-(habías pedido cambios)" y la tarjeta lleva la etiqueta **↻ re-review**.
+(habías pedido cambios)" y la tarjeta lleva un **↻** junto al número.
 
 Cada novedad pone un **círculo rojo con el número** en la esquina de su
 tarjeta (al pasar el ratón por él se ven los avisos), y el total sale en la
@@ -275,6 +288,10 @@ círculo rojo de avisos, estados de review y checks) son iguales en los dos.
    npm start
    ```
 3. Abre `http://localhost:7878` (o el puerto que hayas puesto en `config.json`).
+4. Para pararlo, **Ctrl+C**. `wsl.exe` (git y gh en WSL) comparte la consola y
+   la deja en modo "crudo", donde Ctrl+C llega como un carácter más en vez de
+   como interrupción: por eso el servidor lee él mismo la entrada y se cierra
+   al ver ese carácter.
 
 ## ⚙️ Configuración (`config.json`)
 

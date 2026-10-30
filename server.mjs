@@ -332,3 +332,20 @@ console.log(`[klawMo] escuchando en http://localhost:${config.port} (solo en ${H
 for (const source of config.sources) {
   console.log(`[klawMo] fuente "${source.label}": ${source.path}`);
 }
+
+// ---- Ctrl+C ----
+// wsl.exe (git y gh en WSL) comparte la consola con klawMo y la deja en modo "crudo": Ctrl+C deja
+// de ser una interrupcion y llega como el caracter \x03 por la entrada, asi que el servidor no se
+// paraba. Se lee la entrada en crudo nosotros mismos (siempre igual, toque quien toque la consola)
+// y \x03 cierra; la señal normal tambien, por si llega.
+function stop() {
+  console.log('\n[klawMo] parado');
+  process.exit(0);
+}
+process.on('SIGINT', stop);
+if (process.stdin.isTTY) {
+  process.stdin.setRawMode(true);
+  process.stdin.on('data', (data) => {
+    if (data.includes(0x03)) stop();
+  });
+}

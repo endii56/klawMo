@@ -547,20 +547,8 @@
   .gh-col-divider.turn { color: var(--accent); }
   .gh-col-divider.turn::after { border-top-color: rgba(var(--accent-rgb),0.35); }
   .gh-col-divider:not(:first-child) { margin-top: 6px; }
-  .gh-card.turn { border-top-color: rgba(var(--accent-rgb),0.55); border-right-color: rgba(var(--accent-rgb),0.25); border-bottom-color: rgba(var(--accent-rgb),0.25); }
-  .gh-turn-band {
-    margin: -9px -11px 2px;
-    padding: 5px 11px;
-    font-size: 11.5px;
-    font-weight: 650;
-    color: var(--accent);
-    background: rgba(var(--accent-rgb),0.1);
-    border-bottom: 1px solid rgba(var(--accent-rgb),0.22);
-    border-radius: 8px 8px 0 0;
-  }
-  .gh-turn-band span { color: var(--muted); font-weight: 500; }
-  /* si la tarjeta lleva las dos franjas, la de "te toca" ya no va pegada al borde de arriba */
-  .gh-blocked-band + .gh-turn-band { margin-top: -2px; border-radius: 0; }
+  /* re-review: un ↻ junto al numero de la PR (el porque, al pasar el raton) */
+  .gh-turn { color: var(--accent); font-weight: 800; font-size: 13px; line-height: 1; cursor: help; }
 
   /* Bloqueada: franja roja con rayas tipo cinta de obra (color fijo, igual en todos los temas:
      tiene significado propio) */
@@ -592,7 +580,7 @@
     border-radius: 8px 8px 0 0;
   }
   .gh-closed-band span { font-weight: 500; color: #a1a1aa; }
-  .gh-blocked-band + .gh-closed-band, .gh-closed-band + .gh-turn-band { margin-top: -2px; border-radius: 0; }
+  .gh-blocked-band + .gh-closed-band { margin-top: -2px; border-radius: 0; }
   .gh-pill.closed-state { color: #d4d4d8; background: rgba(161,161,170,0.16); border: 1px solid rgba(161,161,170,0.35); border-radius: 999px; padding: 0 7px; }
   .gh-pill.blocked-status { color: #fecaca; background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5); border-radius: 999px; padding: 0 7px; }
   .demo-note { color: #fbbf24; }
@@ -745,6 +733,10 @@
   .gh-modal { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
   .gh-modal[hidden] { display: none; }
   .gh-modal-backdrop { position: absolute; inset: 0; background: rgba(5,6,9,0.62); backdrop-filter: blur(2px); }
+  /* durante las animaciones de abrir/cerrar: capa grafica lista de antemano y, al cerrar, el fondo
+     sin desenfoque (recalcularlo bajo una ventana que se mueve da tirones) */
+  .gh-modal.animating .gh-modal-panel { will-change: transform, opacity; }
+  .gh-modal.closing .gh-modal-backdrop { backdrop-filter: none; }
   .gh-modal-panel {
     position: relative;
     width: min(900px, 100%);
@@ -756,9 +748,39 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    animation: modal-in 0.16s ease-out;
+    transform-origin: top left; /* la animacion de apertura la lleva el JS (sale de la tarjeta) */
   }
-  @keyframes modal-in { from { transform: translateY(10px) scale(0.985); opacity: 0; } }
+  /* Destello al abrir: un brillo con el degradado del tema recorre el borde una vez, y la
+     ventana suelta un halo que se apaga */
+  .gh-modal-panel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1.5px;
+    background: linear-gradient(115deg, transparent 25%, var(--grad-a), var(--grad-b), var(--grad-c), transparent 75%) 0 0 / 300% 100%;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .gh-modal-panel.flash::after { animation: panel-sweep 1.15s ease-out 0.28s; }
+  .gh-modal-panel.flash { animation: panel-glow 1.4s ease-out 0.2s; }
+  @keyframes panel-sweep {
+    0% { opacity: 0; background-position: 100% 0; }
+    25% { opacity: 1; }
+    100% { opacity: 0; background-position: 0 0; }
+  }
+  @keyframes panel-glow {
+    0% { box-shadow: 0 30px 80px -20px rgba(0,0,0,0.75); }
+    30% { box-shadow: 0 0 70px 2px rgba(var(--grad-b-rgb),0.45), 0 30px 80px -20px rgba(0,0,0,0.75); }
+    100% { box-shadow: 0 30px 80px -20px rgba(0,0,0,0.75); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .gh-modal-panel.flash, .gh-modal-panel.flash::after { animation: none; }
+  }
   @keyframes drawer-in { from { transform: translateY(10px); opacity: 0; } }
   .gh-modal-head { display: flex; align-items: flex-start; gap: 10px; padding: 16px 18px; border-bottom: 1px solid var(--border); }
   .gh-modal-head h2 { margin: 0; font-size: 16px; font-weight: 650; line-height: 1.35; flex: 1; }
@@ -1899,7 +1921,7 @@ const REVIEW_DECISIONS = {
   APPROVED: { label: 'aprobada', cls: 'green' },
   REVIEW_REQUIRED: { label: 'pendiente de review', cls: 'gray' },
 };
-const MY_REVIEW = { APPROVED: 'tú ✓', CHANGES_REQUESTED: 'tú ✗', COMMENTED: 'tú 💬', DISMISSED: 'tú (descartada)' };
+const MY_REVIEW = { APPROVED: 'Tú ✓', CHANGES_REQUESTED: 'Tú ✗', COMMENTED: 'Tú 💬', DISMISSED: 'Tú (descartada)' };
 
 const GH_COLUMNS = [
   { key: 'reviewRequested', title: '👀 Me piden review', empty: 'Nadie te ha pedido review.' },
@@ -1971,14 +1993,6 @@ function markSeen(key) {
 
 // ---- Tarjetas y columnas ----
 
-function checksPill(checks) {
-  if (!checks) return '';
-  if (checks.failed > 0) return `<span class="gh-pill red" title="Fallan: ${escapeHtml(checks.failedNames.join(', '))}">✗ ${checks.failed} check${checks.failed > 1 ? 's' : ''}</span>`;
-  if (checks.pending > 0) return '<span class="gh-pill amber" title="Checks en curso">⏳ checks</span>';
-  if (checks.passed > 0) return '<span class="gh-pill green" title="Todos los checks pasan">✓ checks</span>';
-  return '';
-}
-
 function reviewPill(item) {
   const st = REVIEW_STATES[item.review?.state];
   if (!st) return '';
@@ -1990,13 +2004,16 @@ function reviewPill(item) {
 
 // En la tarjeta solo lo que hace falta para decidir si abrirla. El color de fondo ya dice si
 // esta aprobada (verde), solo comentada (amarillo) o con cambios pedidos (rojo).
+// En la tarjeta, "cambios pedidos" solo sale si los has pedido tu (y entonces sobra el "tú ✗");
+// si los ha pedido otra persona la tarjeta sigue roja, pero sin la etiqueta. Los checks no van
+// en la tarjeta: estan en la ventana de la PR.
 function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
     if (item.isDraft) pills.push('<span class="gh-pill draft" title="PR en borrador: todavía no está lista para revisar">✏️ borrador</span>');
-    pills.push(reviewPill(item));
-    if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill gray" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
-    pills.push(checksPill(item.checks));
+    const iRequestedChanges = item.myReview === 'CHANGES_REQUESTED';
+    if (item.review?.state !== 'changes' || iRequestedChanges) pills.push(reviewPill(item));
+    if (item.myReview && MY_REVIEW[item.myReview] && !iRequestedChanges) pills.push(`<span class="gh-pill ${item.myReview === 'COMMENTED' ? 'amber' : 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
   }
   if (item.subIssues) {
     const { completed, total } = item.subIssues;
@@ -2052,9 +2069,10 @@ function pinButtons(key) {
 // Franja de "te toca": re-review (ya la revisaste y te han vuelto a pedir review). Es un
 // estado de la tarjeta, no un aviso: sin rojo, sin contador, sin animacion.
 const MY_LAST_REVIEW = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' };
-function turnBand(item) {
+function turnIcon(item) {
+  if (!item.reReview) return '';
   const why = MY_LAST_REVIEW[item.myReview];
-  return `<div class="gh-turn-band" title="Ya la revisaste y te han vuelto a pedir review">↻ Te toca revisarla de nuevo${why ? ` <span>· ${why}</span>` : ''}</div>`;
+  return `<span class="gh-turn" title="Te toca revisarla de nuevo${why ? ` · ${why}` : ''}" aria-label="Te toca revisarla de nuevo">↻</span>`;
 }
 
 // Franja de "bloqueada": la PR cierra alguna issue cuyo Status en el tablero de Projects es
@@ -2257,15 +2275,16 @@ function renderCard(key, item) {
   const review = activeReview(key, item);
   const reviewCls = review ? ` reviewing ${review.phase}` : '';
   return `
-    <div class="gh-card${color}${pin}${item.reReview ? ' turn' : ''}${blockedIssues(item).length ? ' blocked' : ''}${reviewCls}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
+    <div class="gh-card${color}${pin}${blockedIssues(item).length ? ' blocked' : ''}${reviewCls}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
       ${n ? `<span class="gh-notif" title="${escapeHtml(newsTitle)}">${n > 9 ? '9+' : n}</span>` : ''}
       ${review ? reviewRing(review) : ''}
       ${blockedBand(item)}
       ${closedBand(item)}
-      ${review ? reviewBand(review) : item.reReview ? turnBand(item) : ''}
+      ${review ? reviewBand(review) : ''}
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
+        ${turnIcon(item)}
         <span class="gh-top-spacer"></span>
         ${pinButtons(key)}
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
@@ -3044,6 +3063,91 @@ function repoLabelOfKey(key) {
   return key.slice(0, key.lastIndexOf('#'));
 }
 
+// ---- Animacion: la tarjeta se convierte en la ventana ----
+// Al abrir, la ventana sale de la tarjeta en la que has hecho clic (su posicion y tamaño) y crece
+// hasta su sitio con un pequeño rebote, mientras un brillo del degradado del tema recorre el
+// borde. El contenido entra despues en cascada (asi no se ve estirado mientras crece) y el chat,
+// desde la derecha. Al cerrar, vuelve a encogerse hacia su tarjeta. Tecnica FLIP: se mide el
+// principio y el final y se anima la diferencia con transform. Sin animaciones si el sistema
+// pide movimiento reducido.
+const SPRING = 'cubic-bezier(0.22, 1.18, 0.36, 1)';
+let modalAnims = [];
+let modalClosing = false;
+
+const motionOk = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// Rectangulo de la tarjeta de esa PR si se ve en pantalla (si no, no hay de donde salir)
+function visibleCardRect(key) {
+  const card = key && document.querySelector(`.gh-card[data-key="${CSS.escape(key)}"]`);
+  const r = card?.getBoundingClientRect();
+  return r && r.width && r.bottom > 0 && r.top < window.innerHeight ? r : null;
+}
+
+function toRect(rect, panel) {
+  const p = panel.getBoundingClientRect();
+  return `translate(${rect.left - p.left}px, ${rect.top - p.top}px) scale(${rect.width / p.width}, ${rect.height / p.height})`;
+}
+
+function stopModalAnims() {
+  for (const a of modalAnims) a.cancel();
+  modalAnims = [];
+}
+
+function animateModalOpen(key) {
+  if (!motionOk()) return;
+  stopModalAnims();
+  const modal = document.getElementById('ghModal');
+  const panel = modal.querySelector('.gh-modal-panel');
+  const from = visibleCardRect(key);
+  const run = (el, frames, opts) => el && modalAnims.push(el.animate(frames, { fill: 'backwards', ...opts }));
+
+  run(modal.querySelector('.gh-modal-backdrop'), [{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+  // solo transform y opacity: las dos que el navegador anima en la tarjeta grafica sin repintar
+  modal.classList.add('animating');
+  run(panel, from
+    ? [{ transform: toRect(from, panel) }, { transform: 'none' }]
+    : [{ transform: 'translateY(18px) scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }],
+  { duration: from ? 560 : 380, easing: SPRING });
+  setTimeout(() => { if (!modalClosing) modal.classList.remove('animating'); }, 900);
+
+  // el contenido, en cascada cuando la ventana ya casi tiene su tamaño
+  run(panel.querySelector('.gh-modal-head'), [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, delay: 170, easing: 'ease-out' });
+  [...document.getElementById('ghModalBody').children].slice(0, 8).forEach((el, i) =>
+    run(el, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 420, delay: 230 + i * 55, easing: SPRING }));
+  const chatPane = document.getElementById('reviewChat');
+  if (!chatPane.hidden) {
+    run(chatPane, [{ opacity: 0, transform: 'translateX(40px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 520, delay: 300, easing: SPRING });
+  }
+
+  panel.classList.remove('flash');
+  void panel.offsetWidth; // para que el destello vuelva a empezar si se abre otra seguida
+  panel.classList.add('flash');
+  setTimeout(() => panel.classList.remove('flash'), 1800);
+}
+
+function animateModalClose(key, done) {
+  if (!motionOk()) { done(); return; }
+  stopModalAnims();
+  const modal = document.getElementById('ghModal');
+  const panel = modal.querySelector('.gh-modal-panel');
+  const to = visibleCardRect(key);
+  // Para que vaya fino: solo transform y opacity (nada de redondear esquinas, que repinta toda la
+  // ventana en cada fotograma), la capa grafica preparada de antemano (will-change) y el fondo sin
+  // desenfoque mientras tanto (recalcularlo bajo una ventana que se mueve es carisimo)
+  modal.classList.add('animating', 'closing');
+  const opts = { duration: 280, easing: 'cubic-bezier(0.3, 0, 0.2, 1)', fill: 'forwards' };
+  modalAnims.push(modal.querySelector('.gh-modal-backdrop').animate([{ opacity: 1 }, { opacity: 0 }], opts));
+  // la ventana se desvanece mientras encoge: asi no se ve el texto aplastado y "cae" en su tarjeta
+  const shrink = panel.animate(to
+    ? [{ transform: 'none', opacity: 1 }, { opacity: 0.85, offset: 0.35 }, { transform: toRect(to, panel), opacity: 0 }]
+    : [{ transform: 'none', opacity: 1 }, { transform: 'translateY(12px) scale(0.95)', opacity: 0 }], opts);
+  modalAnims.push(shrink);
+  shrink.finished.then(done, () => {}); // cancelada = se ha vuelto a abrir: no se oculta
+}
+
 // Desplegables de la ventana (hilos de comentarios en el codigo y <details> de descripciones y
 // comentarios). Al repintarla con datos nuevos se recuerda cual estaba abierto y cual cerrado.
 // Los hilos se reconocen por la URL de su primer comentario (data-k); el resto, por el texto de
@@ -3096,10 +3200,18 @@ function openModal(key, { refresh = false } = {}) {
   if (openState) restoreDetails(scroller, openState);
   syncChat();
 
-  if (modal.hidden) {
+  if (modal.hidden || (modalClosing && !refresh)) {
+    // tambien si se estaba cerrando: se corta el cierre y se vuelve a abrir
+    if (modalClosing && chat) {
+      clearInterval(chat.timer); // el cierre lo habia parado: vuelve a consultar
+      chat.timer = setInterval(pollChat, CHAT_POLL_MS);
+    }
+    modalClosing = false;
+    modal.classList.remove('closing');
     modal.hidden = false;
     document.body.classList.add('modal-open'); // la pagina de detras no se mueve mientras esta abierta
     scroller.scrollTop = 0;
+    animateModalOpen(key);
   } else if (refresh) {
     scroller.scrollTop = scrollTop; // una actualizacion automatica no te mueve de donde estabas leyendo
   }
@@ -3107,12 +3219,26 @@ function openModal(key, { refresh = false } = {}) {
 }
 
 function closeModal() {
-  document.getElementById('ghModal').hidden = true;
-  document.body.classList.remove('modal-open');
+  if (!modalKey) return;
+  const key = modalKey;
   modalKey = null;
-  stopChat();
   modalCtx = null;
-  modalReturnFocus?.focus?.();
+  modalClosing = true;
+  // el chat deja de consultar ya (repintarlo a media animacion da tirones), pero no se quita hasta
+  // el final: si no, la ventana cambiaria de ancho mientras encoge
+  if (chat) clearInterval(chat.timer);
+  animateModalClose(key, () => {
+    if (!modalClosing) return;
+    modalClosing = false;
+    const modal = document.getElementById('ghModal');
+    modal.hidden = true; // antes de soltar las animaciones: si no, asoma un instante
+    modal.classList.remove('animating', 'closing');
+    document.body.classList.remove('modal-open');
+    stopModalAnims();
+    stopChat();
+    // el foco vuelve a la tarjeta al final y sin mover la pagina (antes hacia scroll a mitad)
+    modalReturnFocus?.focus?.({ preventScroll: true });
+  });
 }
 
 document.getElementById('ghModal').addEventListener('click', (e) => {
