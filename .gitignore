@@ -1,5 +1,8 @@
 config.json
 node_modules/
+# lo que klawMo guarda para si (token, cache de GitHub, pestañas de Orca)
+.klawmo/
+# donde se guardaba antes (se mueve solo a .klawmo/ al arrancar)
 review-terminals.json
 .klawmo-token
 github-cache.json

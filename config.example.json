@@ -1,16 +1,29 @@
 {
-  "sources": [
-    { "label": "windows", "path": "C:\\Users\\<TU_USUARIO>\\.claude\\projects" },
-    { "label": "wsl-ubuntu", "path": "\\\\wsl.localhost\\<DISTRO>\\home\\<TU_USUARIO>\\.claude\\projects" }
-  ],
   "repos": [
-    { "label": "mi-repo", "path": "\\\\wsl.localhost\\<DISTRO>\\home\\<TU_USUARIO>\\proyectos\\mi-repo" }
+    { "label": "mi-repo", "path": "~/proyectos/mi-repo" }
+  ],
+
+  "sources": [
+    { "label": "local", "path": "~/.claude/projects" }
   ],
   "port": 7878,
   "activeThresholdSeconds": 14400,
-  "prices": {
-    "claude-opus-4-8": { "input": 5, "output": 25, "cacheWrite": 6.25, "cacheRead": 0.5 },
-    "claude-sonnet-5": { "input": 3, "output": 15, "cacheWrite": 3.75, "cacheRead": 0.3 },
-    "claude-haiku-4-5-20251001": { "input": 0.8, "output": 4, "cacheWrite": 1, "cacheRead": 0.08 }
-  }
+
+  "orca": {
+    "cli": null
+  },
+
+  "review": {
+    "command": "claude",
+    "args": ["--dangerously-skip-permissions"],
+    "prompt": "/review {pr}"
+  },
+
+  "github": {
+    "bots": ["copilot", "dependabot", "github-actions"],
+    "statusField": "Status",
+    "blockedStatuses": ["Blocked"]
+  },
+
+  "prices": {}
 }

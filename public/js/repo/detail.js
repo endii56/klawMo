@@ -2,7 +2,7 @@
 
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
 import { kindTag, reviewPill } from './cards.js';
-import { BOT_RE, REVIEW_DECISIONS } from './constants.js';
+import { isBotAuthor, REVIEW_DECISIONS } from './constants.js';
 import { isNewEvent } from './conversation.js';
 import { textHash } from './seen.js';
 
@@ -67,7 +67,7 @@ export function renderMeta(item) {
       const mine = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' }[item.myReview] || 'la revisaste';
       rows.push(['Re-review', `<span class="gh-pill rereview">↻ te piden que vuelvas a revisarla</span> <span class="ago">(la última vez ${mine})</span>`]);
     }
-    const humans = item.latestReviews.filter((r) => !BOT_RE.test(r.author));
+    const humans = item.latestReviews.filter((r) => !isBotAuthor(r.author));
     const verb = { APPROVED: 'aprobó', CHANGES_REQUESTED: 'pidió cambios', COMMENTED: 'comentó', DISMISSED: 'descartada' };
     if (humans.length) rows.push(['Revisores', humans.map((r) => `${escapeHtml(r.author)} <span class="ago">(${verb[r.state] || r.state.toLowerCase()})</span>`).join(', ')]);
     if (item.pendingReviewers.length) rows.push(['Pendiente de', escapeHtml(item.pendingReviewers.join(', '))]);

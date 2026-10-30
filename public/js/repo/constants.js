@@ -20,7 +20,14 @@ export const GH_COLUMNS = [
 ];
 
 export const itemKey = (repoLabel, item) => `${repoLabel}#${item.number}`;
-export const BOT_RE = /\[bot\]$|copilot|dependabot|github-actions/i;
+// Autores que no cuentan como personas: los que terminan en "[bot]" y los que contienen algun
+// nombre de "github.bots" en config.json (la lista llega con cada carga de /api/github)
+let botNames = [];
+export function setBots(names) {
+  botNames = (names || []).map((n) => String(n).toLowerCase());
+}
+export const isBotAuthor = (login) => !!login
+  && (/\[bot\]$/i.test(login) || botNames.some((n) => login.toLowerCase().includes(n)));
 
 export function repoLabelOfKey(key) {
   return key.slice(0, key.lastIndexOf('#'));

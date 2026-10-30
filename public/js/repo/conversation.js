@@ -1,7 +1,7 @@
 // Ventana de la PR: la conversacion en una sola linea de tiempo (comentarios, reviews, hilos y commits).
 
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
-import { BOT_RE } from './constants.js';
+import { isBotAuthor } from './constants.js';
 import { md } from './detail.js';
 
 // ---- Conversacion: una sola linea de tiempo ----
@@ -48,7 +48,7 @@ function renderDiff(diff) {
 function renderThreadComment(c, ctx) {
   const isNew = isNewEvent(c, ctx);
   return `
-    <div class="th-c${isNew ? ' is-new' : ''}${(c.bot || BOT_RE.test(c.author)) ? ' bot' : ''}">
+    <div class="th-c${isNew ? ' is-new' : ''}${(c.bot || isBotAuthor(c.author)) ? ' bot' : ''}">
       <div class="th-c-head">${avatarHtml(c.author, c.avatar, 'sm')}${isNew ? NEW_TAG : ''}<b>${escapeHtml(c.author)}</b>${whenHtml(c.at)}${linkHtml(c.url)}</div>
       ${hasHtml(c.html) ? md(c.html) : ''}
     </div>`;
@@ -87,7 +87,7 @@ function renderThreadList(threads, ctx) {
 function renderTimelineComment(ev, ctx) {
   const isNew = isNewEvent(ev, ctx);
   return `
-    <div class="tl-item${(ev.bot || BOT_RE.test(ev.author)) ? ' bot' : ''}">
+    <div class="tl-item${(ev.bot || isBotAuthor(ev.author)) ? ' bot' : ''}">
       <div class="tl-node">${avatarHtml(ev.author, ev.avatar)}</div>
       <div class="tl-card${isNew ? ' is-new' : ''}">
         <div class="tl-head">${isNew ? NEW_TAG : ''}<b>${escapeHtml(ev.author)}</b> comentó ${whenHtml(ev.at)}${linkHtml(ev.url)}</div>
@@ -105,7 +105,7 @@ function renderTimelineReview(ev, threads, ctx) {
     ? `comentó en el código <span class="ago">(${threads.length} hilo${threads.length > 1 ? 's' : ''})</span>`
     : v.verb;
   return `
-    <div class="tl-item st-${v.cls}${(ev.bot || BOT_RE.test(ev.author)) ? ' bot' : ''}">
+    <div class="tl-item st-${v.cls}${(ev.bot || isBotAuthor(ev.author)) ? ' bot' : ''}">
       <div class="tl-node">${avatarHtml(ev.author, ev.avatar)}<span class="tl-badge ${v.cls}">${v.icon}</span></div>
       <div class="tl-line${isNew && !body ? ' is-new' : ''}">${isNew ? NEW_TAG : ''}<b>${escapeHtml(ev.author)}</b> ${verb} ${whenHtml(ev.at)}${linkHtml(ev.url)}</div>
       ${body ? `<div class="tl-card${isNew ? ' is-new' : ''}">${md(ev.html)}</div>` : ''}
@@ -144,7 +144,7 @@ function renderTimelineCommits(group, ctx) {
 function renderOrphanThread(t, ctx) {
   const root = t.comments[0] || {};
   return `
-    <div class="tl-item${(root.bot || BOT_RE.test(root.author || '')) ? ' bot' : ''}">
+    <div class="tl-item${(root.bot || isBotAuthor(root.author || '')) ? ' bot' : ''}">
       <div class="tl-node">${avatarHtml(root.author, root.avatar)}<span class="tl-badge commented">💬</span></div>
       ${renderThread(t, ctx)}
     </div>`;

@@ -3,7 +3,7 @@
 
 import { escapeHtml } from '../core/format.js';
 import { renderGithub, renderGithubStatus } from './board.js';
-import { GH_COLUMNS } from './constants.js';
+import { GH_COLUMNS, setBots } from './constants.js';
 import { applyDemo } from './demo.js';
 import { modalKey, openModal } from './modal.js';
 import { announce, diffGithub } from './notify.js';
@@ -51,6 +51,7 @@ async function fetchGithub(force) {
     const res = await fetch(force ? '/api/github?force=1' : githubData ? '/api/github' : '/api/github?fast=1');
     if (!res.ok) throw new Error(String(res.status));
     const next = await res.json();
+    setBots(next[0]?.bots);
     const stale = next.some((repo) => repo.stale);
     applyDemo(next);
     // la primera carga solo sirve de referencia: no se avisa de lo que ya habia. Tampoco si lo

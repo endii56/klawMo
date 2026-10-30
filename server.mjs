@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from './lib/config.mjs';
+import { loadConfig, statePath } from './lib/config.mjs';
 import { loadStatic, serveStatic } from './lib/static.mjs';
 import { createApi } from './lib/routes.mjs';
 import { sendJson } from './lib/http.mjs';
@@ -19,14 +19,14 @@ const config = loadConfig();
 //   dominio suyo a 127.0.0.1 (DNS rebinding) no puede leer la pagina ni el token
 // - las peticiones que cambian algo (POST/DELETE) tienen que venir de la propia pagina (Origin) y
 //   llevar el token secreto que va dentro del index.html. Se genera una vez y se guarda en
-//   .klawmo-token: si cambiara en cada arranque, una pestaña abierta antes de reiniciar el
+//   .klawmo/token: si cambiara en cada arranque, una pestaña abierta antes de reiniciar el
 //   servidor dejaria de poder enviar nada hasta recargarla
 const HOSTS = config.host ? [config.host] : ['127.0.0.1', '::1'];
 const TOKEN = loadToken();
 const ALLOWED_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'].map((h) => `${h}:${config.port}`));
 
 function loadToken() {
-  const file = path.join(ROOT, '.klawmo-token');
+  const file = statePath('token', '.klawmo-token');
   try {
     const saved = fs.readFileSync(file, 'utf8').trim();
     if (/^[0-9a-f]{48}$/.test(saved)) return saved;

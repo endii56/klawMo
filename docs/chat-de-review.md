@@ -68,7 +68,7 @@ Cuando una PR tiene una review en curso (lanzada con **🔍 Revisar** o a mano c
                       │                             │ 🔒 ¿review en curso? │
                       │                             └─────────┬────────────┘
                       │                                       │ busca SU pestaña:
-                      │                                       │ review-terminals.json
+                      │                                       │ .klawmo/review-terminals.json
                       │                                       │ (o "/review 4803")
                       │                                       ▼
                       │                             orca terminal send ────────►  ┌──────────────┐
@@ -103,7 +103,7 @@ Cuando una PR tiene una review en curso (lanzada con **🔍 Revisar** o a mano c
  ¿La lanzaste con 🔍 Revisar?
         │
    sí ──┴──► "orca terminal create" devuelve un handle (term_…)
-        │     y klawMo lo guarda en review-terminals.json  ──► usa ese
+        │     y klawMo lo guarda en .klawmo/review-terminals.json  ──► usa ese
         │
    no ──┴──► busca entre las terminales de Claude del repo
               la que arrancó con "/review <PR>" o retomó esa sesión
@@ -181,7 +181,7 @@ como ejecutar comandos en tu máquina. Por eso:
 ```
 
 - **Solo tu máquina:** escucha en `127.0.0.1` y `::1`; desde la red no se llega.
-- **Token:** se genera una vez y se guarda en `.klawmo-token` (ignorado por
+- **Token:** se genera una vez y se guarda en `.klawmo/token` (ignorado por
   git). Va dentro del `public/index.html` que sirve el servidor, así que solo lo conoce la propia página.
   Al reiniciar el servidor sigue siendo el mismo: una pestaña ya abierta sigue
   funcionando.
@@ -200,14 +200,14 @@ como ejecutar comandos en tu máquina. Por eso:
 | `public/js/repo/chat.js` | Chat: sondeo, envío, teclas, copia en `localStorage` |
 | `public/js/repo/chat-markdown.js` | Markdown de las respuestas de Claude |
 | `public/js/repo/modal.js` | Ventana partida (abre y cierra el chat junto con la PR) |
-| `review-terminals.json` | PR → pestaña de Orca de las reviews lanzadas desde klawMo (ignorado por git) |
-| `.klawmo-token` | Token secreto (ignorado por git) |
+| `.klawmo/review-terminals.json` | PR → pestaña de Orca de las reviews lanzadas desde klawMo (ignorado por git) |
+| `.klawmo/token` | Token secreto (ignorado por git) |
 
 ## Si algo no va
 
 | Síntoma | Causa probable |
 |---|---|
-| Burbuja roja "recarga la página" | La página es de antes de crear `.klawmo-token`: F5 |
+| Burbuja roja "recarga la página" | La página es de antes de crear `.klawmo/token`: F5 |
 | "No encuentro la pestaña de esta review en Orca" | La pestaña se cerró, o la review se lanzó fuera de Orca: chat de solo lectura |
 | "Sesión cerrada" | El proceso de Claude de esa review ya no existe |
 | No aparece el chat al abrir la PR | No hay review en curso (o la sesión lleva >24 h) |

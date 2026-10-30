@@ -1,7 +1,7 @@
 // Pestaña Repo: que ha cambiado entre dos cargas y como se avisa (sonido, notificacion del sistema, toast).
 
 import { showToast } from '../core/ui.js';
-import { BOT_RE, GH_COLUMNS, REVIEW_DECISIONS, itemKey } from './constants.js';
+import { isBotAuthor, GH_COLUMNS, REVIEW_DECISIONS, itemKey } from './constants.js';
 import { githubItems } from './data.js';
 import { openModal } from './modal.js';
 import { saveUnseen, unseen } from './seen.js';
@@ -70,7 +70,7 @@ export function diffGithub(prev, next) {
       const old = oldActivity.get(k);
       const author = item.activity.lastAuthor;
       if (!old || item.activity.count <= old.activity.count) continue;
-      if (!author || author === repo.me || BOT_RE.test(author)) continue;
+      if (!author || author === repo.me || isBotAuthor(author)) continue;
       add('comment', item, `Nuevo comentario de ${author}`);
     }
   }
