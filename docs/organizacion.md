@@ -22,7 +22,7 @@ klawMo son dos mitades que hablan por HTTP en tu máquina:
 ```
 
 Antes de llegar a cualquiera de los dos lados, `server.mjs` pasa los cerrojos de
-seguridad: Host, Origin y token (ver [Seguridad](../README.md#pestaña-repo) y
+seguridad: Host, Origin y token (ver [Seguridad](funcionalidades.md#seguridad) y
 [`chat-de-review.md`](chat-de-review.md)).
 
 ## Árbol
@@ -31,7 +31,7 @@ seguridad: Host, Origin y token (ver [Seguridad](../README.md#pestaña-repo) y
 klawMo/
 ├── server.mjs              arranque: config, seguridad, reparte cada petición, Ctrl+C
 ├── lib/                    SERVIDOR
-│   ├── config.mjs          lee config.json
+│   ├── config.mjs          config.json + valores por defecto, prompt de review, .klawmo/
 │   ├── http.mjs            sendJson / readJsonBody
 │   ├── static.mjs          sirve public/ desde memoria (ETag, modulepreload, token)
 │   ├── routes.mjs          la API: cada /api/... llama a su módulo
@@ -39,15 +39,18 @@ klawMo/
 │   ├── sessions-worker.mjs lo anterior, en un hilo aparte (ver Rendimiento)
 │   ├── chat.mjs            .jsonl de una sesión → mensajes del chat
 │   ├── parser.mjs          lee solo las líneas nuevas de un .jsonl
-│   ├── pricing.mjs         coste por modelo
+│   ├── pricing.mjs         precios de serie y coste por modelo
 │   ├── branches.mjs        ramas, worktrees y sus PRs
-│   ├── github.mjs          tablero de GitHub (GraphQL) + copia en github-cache.json
+│   ├── github.mjs          tablero de GitHub (GraphQL) + copia en .klawmo/github-cache.json
 │   ├── orca.mjs            lanzar review, localizar su pestaña, escribirle
 │   └── exec.mjs            ejecutar comandos (en Windows o dentro de WSL)
 ├── public/                 PÁGINA
 │   ├── index.html          solo la estructura (sin estilos ni código)
 │   ├── css/                un fichero por zona
 │   └── js/                 módulos ES (import/export), ver abajo
+├── scripts/
+│   └── doctor.mjs          "npm run doctor": revisa el entorno y dice qué falta
+├── .klawmo/                estado local (token, caché de GitHub, pestañas de Orca), ignorado
 └── docs/                   esto y chat-de-review.md
 ```
 
@@ -169,7 +172,7 @@ los ficheros de la página, las respuestas de GitHub y el chat.
   petición arranca otro.
 - **La lista de sesiones solo se pide con su pestaña a la vista** (`main.js`): antes se pedía
   cada 2 s estando en cualquier pestaña.
-- **GitHub sin esperas** (`lib/github.mjs`): la última carga se guarda en `github-cache.json`.
+- **GitHub sin esperas** (`lib/github.mjs`): la última carga se guarda en `.klawmo/github-cache.json`.
   Al arrancar el servidor (o al abrir la página, con `?fast=1`) se contesta al momento con lo
   que haya, marcado `stale`, y se actualiza por detrás. La página vuelve a preguntar a los 2 s.
 
