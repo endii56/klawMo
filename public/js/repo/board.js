@@ -10,7 +10,7 @@ import { openModal } from './modal.js';
 import { toggleNotify } from './notify.js';
 import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
 import { reviewableKeys, startReview } from './reviews.js';
-import { markSeen } from './seen.js';
+import { markAllSeen, markSeen, unseen } from './seen.js';
 
 // ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
 
@@ -71,7 +71,17 @@ function columnCards(repo, items) {
   return parts.join('');
 }
 
-function renderColumn(repo, { key, title, empty }) {
+const EYE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>';
+
+// Ojo junto al contador: solo si alguna tarjeta de la columna tiene novedades sin ver
+function seenButton(repo, items) {
+  const news = items.reduce((sum, item) => sum + (unseen.get(itemKey(repo.repoLabel, item))?.length || 0), 0);
+  if (news === 0) return '';
+  const label = `Dar por vistas las ${news} novedad${news === 1 ? '' : 'es'} de esta columna`;
+  return `<button class="gh-col-seen" type="button" title="${label}" aria-label="${label}">${EYE_ICON}</button>`;
+}
+
+function renderColumn(repo, { key, title, empty, markAllSeen: withSeenBtn }) {
   const section = repo[key];
   const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? (closedIssues(item).length ? CLOSED_RANK : 1);
   // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
@@ -86,7 +96,7 @@ function renderColumn(repo, { key, title, empty }) {
   const error = section.error ? `<div class="gh-error">No se pudo cargar del todo: ${escapeHtml(section.error)}</div>` : '';
   return `
     <section class="gh-col">
-      <div class="gh-col-head">${title}<span class="count">${section.items.length}</span></div>
+      <div class="gh-col-head">${title}<span class="count">${section.items.length}</span>${withSeenBtn ? seenButton(repo, section.items) : ''}</div>
       <div class="gh-col-body" data-col="${escapeHtml(`${repo.repoLabel}:${key}`)}">${error}${cards || (section.error ? '' : `<div class="gh-empty">${empty}</div>`)}</div>
     </section>`;
 }
@@ -136,6 +146,12 @@ export function renderGithubStatus() {
 
 const repoContent = document.getElementById('repoContent');
 repoContent.addEventListener('click', (e) => {
+  const seenBtn = e.target.closest('.gh-col-seen');
+  if (seenBtn) {
+    const keys = [...seenBtn.closest('.gh-col').querySelectorAll('.gh-card[data-key]')].map((c) => c.dataset.key);
+    markAllSeen(keys);
+    return;
+  }
   const card = e.target.closest('.gh-card');
   if (!card) return;
   const reviewBtn = e.target.closest('.gh-review-btn');

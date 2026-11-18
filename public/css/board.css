@@ -37,6 +37,9 @@
 }
 .gh-col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 12.5px; font-weight: 650; border-bottom: 1px solid var(--border); }
 .gh-col-head .count { margin-left: auto; color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+/* ojo "dar por vistas": sutil, sin caja; se marca al pasar por encima */
+.gh-col-seen { display: inline-flex; align-items: center; justify-content: center; margin-left: -4px; padding: 3px; border: none; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; opacity: .7; transition: opacity .15s, color .15s, background .15s; }
+.gh-col-seen:hover, .gh-col-seen:focus-visible { opacity: 1; color: var(--text); background: var(--panel); }
 .gh-col-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; overscroll-behavior: contain; }
 .gh-empty { color: var(--muted); font-size: 12.5px; padding: 6px 2px; }
 .gh-error { color: var(--red); font-size: 12px; padding: 6px 2px; }

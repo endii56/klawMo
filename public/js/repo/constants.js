@@ -16,7 +16,8 @@ export const GH_COLUMNS = [
   { key: 'reviewRequested', title: '👀 Me piden review', empty: 'Nadie te ha pedido review.' },
   { key: 'myPrs', title: '🚀 Mis PRs', empty: 'No tienes PRs abiertas.' },
   { key: 'reviewed', title: '🔎 Revisadas por mí', empty: 'No hay PRs abiertas que hayas revisado.' },
-  { key: 'assigned', title: '📌 Asignado a mí', empty: 'Nada asignado.' },
+  // markAllSeen: ojo junto al contador para dar por vistas todas sus novedades de golpe
+  { key: 'assigned', title: '📌 Asignado a mí', empty: 'Nada asignado.', markAllSeen: true },
 ];
 
 export const itemKey = (repoLabel, item) => `${repoLabel}#${item.number}`;

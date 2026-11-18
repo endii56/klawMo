@@ -54,11 +54,30 @@ export function snapshotOf(item, at = Date.now(), opened = false) {
   };
 }
 
-export function markSeen(key) {
+export function markSeen(key, { save = true } = {}) {
   if (!unseen.delete(key)) return;
-  saveUnseen();
-  document.querySelector(`.gh-card[data-key="${CSS.escape(key)}"] .gh-notif`)?.remove();
+  if (save) saveUnseen();
+  // la misma tarjeta puede estar en mas de una columna
+  for (const el of document.querySelectorAll(`.gh-card[data-key="${CSS.escape(key)}"] .gh-notif`)) el.remove();
+  syncColumnSeenButtons();
   updateRepoBadge();
+}
+
+// Todas las novedades de una lista de tarjetas (el ojo de la cabecera de una columna)
+export function markAllSeen(keys) {
+  const pending = keys.filter((k) => unseen.has(k));
+  if (pending.length === 0) return;
+  for (const key of pending) markSeen(key, { save: false });
+  saveUnseen();
+}
+
+// El ojo de una columna solo esta mientras le quede alguna tarjeta con novedades: si la ultima
+// se ve abriendola, se quita sin repintar el tablero
+function syncColumnSeenButtons() {
+  for (const btn of document.querySelectorAll('.gh-col-seen')) {
+    const body = btn.closest('.gh-col')?.querySelector('.gh-col-body');
+    if (!body?.querySelector('.gh-notif')) btn.remove();
+  }
 }
 
 // El contador de la pestaña (y del titulo del navegador) son las novedades sin ver: baja
