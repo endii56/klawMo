@@ -10,7 +10,8 @@
   "activeThresholdSeconds": 14400,
 
   "orca": {
-    "cli": null
+    "cli": null,
+    "wslEnvironment": "wsl"
   },
 
   "review": {
