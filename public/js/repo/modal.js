@@ -1,11 +1,13 @@
 // Ventana de la PR: abrirla, refrescarla sin perder los desplegables abiertos ni el scroll, y cerrarla.
 
+import { postRepoAction } from '../core/api.js';
 import { escapeHtml } from '../core/format.js';
+import { showToast } from '../core/ui.js';
 import { kindTag } from './cards.js';
 import { CHAT_POLL_MS, chat, pollChat, stopChat, syncChat } from './chat.js';
 import { repoLabelOfKey } from './constants.js';
 import { renderConversation } from './conversation.js';
-import { githubData, githubItems } from './data.js';
+import { githubData, githubItems, refreshNow } from './data.js';
 import { renderBody, renderMeta, renderNews } from './detail.js';
 import { animateModalClose, animateModalOpen, stopModalAnims } from './modal-anim.js';
 import { markSeen, saveSnapshots, snapshotOf, snapshots, unseen } from './seen.js';
@@ -42,6 +44,33 @@ function restoreDetails(root, state) {
   }
 }
 
+// "Pasar a Ready": solo en mis PRs en borrador, entre la info y la descripcion
+function readyButton(item) {
+  if (item.kind !== 'pr' || !item.isDraft || !modalCtx?.me || item.author !== modalCtx.me) return '';
+  return `<div class="gh-ready-row"><button class="gh-ready-btn" type="button" title="Quita el borrador en GitHub para que la puedan revisar">🚀 Pasar a Ready</button></div>`;
+}
+
+async function markReady(btn) {
+  const key = modalKey;
+  const item = githubItems.get(key);
+  if (!item) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="btn-spinner" aria-hidden="true"></span>Pasando a Ready…';
+  const result = await postRepoAction(repoLabelOfKey(key), 'pr-ready', { pr: item.number })
+    .catch((err) => ({ ok: false, error: err.message }));
+  if (result.ok === false) {
+    btn.disabled = false;
+    btn.textContent = '🚀 Pasar a Ready';
+    showToast('No se pudo pasar a Ready', result.error);
+    return;
+  }
+  showToast(`#${item.number} lista para revisar`, 'Ya no es un borrador en GitHub.');
+  // se quita ya el borrador aqui (sin esperar a la recarga) y se trae lo nuevo de GitHub
+  item.isDraft = false;
+  if (modalKey === key) openModal(key, { refresh: true });
+  refreshNow();
+}
+
 export function openModal(key, { refresh = false } = {}) {
   const item = githubItems.get(key);
   if (!item) return;
@@ -65,7 +94,7 @@ export function openModal(key, { refresh = false } = {}) {
   document.getElementById('ghModalLink').href = item.url;
   // una actualizacion automatica deja los desplegables como los tenias (abiertos o cerrados)
   const openState = refresh ? detailsState(scroller) : null;
-  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + renderBody(item) + renderConversation(item, modalCtx);
+  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + readyButton(item) + renderBody(item) + renderConversation(item, modalCtx);
   if (openState) restoreDetails(scroller, openState);
   syncChat();
 
@@ -112,6 +141,8 @@ function closeModal() {
 
 document.getElementById('ghModal').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) { closeModal(); return; }
+  const readyBtn = e.target.closest('.gh-ready-btn');
+  if (readyBtn && !readyBtn.disabled) { markReady(readyBtn); return; }
   if (e.target.closest('.gh-jump')) {
     // "↓ Ir al primero": baja al primer comentario nuevo y lo resalta un momento
     const first = document.querySelector('#ghModalBody .is-new');
