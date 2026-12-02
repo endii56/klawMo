@@ -275,6 +275,9 @@
 }
 .gh-review-btn:hover:not(:disabled) { background: rgba(var(--accent-rgb),0.2); }
 .gh-review-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+/* autorrevision (Mis PRs): solo la lupa, mas discreta */
+.gh-review-btn.self { padding: 1px 6px; background: transparent; border-color: transparent; }
+.gh-review-btn.self:hover:not(:disabled) { border-color: rgba(var(--accent-rgb),0.45); }
 .gh-card.sunk { opacity: 0.5; }
 .gh-card.sunk:hover, .gh-card.sunk:focus-within { opacity: 0.85; }
 .gh-open { color: var(--muted); text-decoration: none; border-radius: 6px; padding: 0 5px; font-size: 13px; }

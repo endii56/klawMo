@@ -9,7 +9,7 @@ import { demoNote } from './demo.js';
 import { openModal } from './modal.js';
 import { toggleNotify } from './notify.js';
 import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
-import { reviewableKeys, startReview } from './reviews.js';
+import { reviewableKeys, selfReviewKeys, startReview } from './reviews.js';
 import { markAllSeen, markSeen, unseen } from './seen.js';
 
 // ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
@@ -114,10 +114,18 @@ export function renderGithub() {
   }
   githubItems.clear();
   // tarjetas con boton "🔍 Revisar": las que me piden review y las re-reviews ("te toca")
+  // y en "Mis PRs" la lupa sola (autorrevision)
   reviewableKeys.clear();
+  selfReviewKeys.clear();
   for (const repo of githubData) {
     for (const item of [...repo.reviewRequested.items, ...repo.reviewed.items.filter((i) => i.reReview)]) {
       reviewableKeys.add(itemKey(repo.repoLabel, item));
+    }
+    for (const item of repo.myPrs.items) {
+      if (item.kind !== 'pr') continue;
+      const key = itemKey(repo.repoLabel, item);
+      reviewableKeys.add(key);
+      selfReviewKeys.add(key);
     }
   }
   // se repinta todo (cada actualizacion, al fijar...): se guarda y restaura el scroll de cada

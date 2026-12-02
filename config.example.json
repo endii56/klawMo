@@ -20,6 +20,8 @@
     "prompt": "/review {pr}"
   },
 
+  "self-review": "Haz una autorrevisión de mi PR {pr}: busca bugs y lo que mejorarías antes de pedir review, y proponme los cambios. No publiques nada en GitHub sin mi OK.",
+
   "github": {
     "bots": ["copilot", "dependabot", "github-actions"],
     "statusField": "Status",

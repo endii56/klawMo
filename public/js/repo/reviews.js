@@ -22,6 +22,7 @@ import { modalKey } from './modal.js';
 export const REVIEW_POLL_MS = 5000;
 const STARTING_TIMEOUT_MS = 3 * 60 * 1000;
 export const reviewableKeys = new Set();   // tarjetas con boton: "Me piden review" y re-reviews
+export const selfReviewKeys = new Set();   // mis PRs: solo la lupa, con el prompt de "self-review"
 export let reviewActivity = new Map();     // "repo#pr" -> { phase, startedAt, ... } (del servidor)
 const pendingStarts = new Map();    // "repo#pr" -> { phase: 'starting', startedAt } (recien pulsado)
 let reviewSignature = '';
@@ -88,24 +89,33 @@ setInterval(() => {
 }, 30 * 1000);
 
 export function reviewButton(key) {
+  const self = selfReviewKeys.has(key);
+  const cls = `gh-review-btn${self ? ' self' : ''}`;
+  const text = self ? '🔍' : '🔍 Revisar';
+  const aria = self ? ' aria-label="Autorrevisión"' : '';
   // ya hay una sesion de review abierta (aunque la review este enviada): se habla con ella desde
   // la ventana de la PR, no se abre otra
   if (chatReviewFor(key)) {
-    return `<button class="gh-review-btn" type="button" disabled title="Ya tiene una sesión de review abierta: ábrela para hablar con Claude">🔍 Revisar</button>`;
+    return `<button class="${cls}" type="button" disabled${aria} title="Ya tiene una sesión de review abierta: ábrela para hablar con Claude">${text}</button>`;
   }
-  return `<button class="gh-review-btn" type="button" title="Abre en Orca una sesión con /review: no se envía nada sin tu OK">🔍 Revisar</button>`;
+  const title = self
+    ? 'Autorrevisión: abre en Orca una sesión con tu prompt de self-review (config.json)'
+    : 'Abre en Orca una sesión con /review: no se envía nada sin tu OK';
+  return `<button class="${cls}" type="button"${aria} title="${title}">${text}</button>`;
 }
 
 export async function startReview(key, btn) {
   const item = githubItems.get(key);
   if (!item || chatReviewFor(key)) return;
+  const self = selfReviewKeys.has(key);
   btn.disabled = true;
   pendingStarts.set(key, { phase: 'starting', startedAt: Date.now() });
   renderGithub();
   try {
-    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number });
+    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number, self });
     if (result.ok === false) throw new Error(result.error || 'error desconocido');
-    showToast(`Review de #${item.number} lanzada`, 'Se ha abierto la sesión en Orca con /review.');
+    showToast(self ? `Autorrevisión de #${item.number} lanzada` : `Review de #${item.number} lanzada`,
+      self ? 'Se ha abierto la sesión en Orca con tu prompt de self-review.' : 'Se ha abierto la sesión en Orca con /review.');
   } catch (err) {
     pendingStarts.delete(key);
     renderGithub();

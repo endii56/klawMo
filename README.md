@@ -62,6 +62,7 @@ variables de entorno (`${HOME}`, `%LOCALAPPDATA%`).
 | `review.command` | `"claude"` | Lo que se abre en la pestaña de Orca al pulsar 🔍 Revisar. |
 | `review.args` | `["--dangerously-skip-permissions"]` | Sus argumentos. ⚠️ Con esta opción Claude ejecuta comandos **sin pedirte permiso** (si no, la review se para en el primero). Enviar la review sigue necesitando tu OK. Quítala si prefieres aprobar cada paso. |
 | `review.prompt` | `"/review {pr}"` | Primer mensaje para Claude; `{pr}` es el número de la PR. Vale cualquier texto: klawMo lo usa también para reconocer las reviews en curso. Sin comillas dobles, `` ` ``, `$` ni `\`. |
+| `self-review` | autorrevisión que busca bugs y mejoras | Primer mensaje para Claude al pulsar la 🔍 de una PR tuya (columna Mis PRs), con `{pr}` y las mismas reglas que `review.prompt`. Puede ser solo el texto o un objeto `{ "command", "args", "prompt" }`; lo que falte sale de `review`. |
 | `github.bots` | `["copilot", "dependabot", "github-actions"]` | Autores que no cuentan como personas, además de los que GitHub marca como bot. |
 | `github.statusField` | `"Status"` | Campo del tablero de GitHub Projects con el estado de las issues. |
 | `github.blockedStatuses` | `["Blocked"]` | Valores de ese campo que marcan una PR como bloqueada. |
