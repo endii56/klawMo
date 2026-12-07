@@ -274,6 +274,8 @@
   white-space: nowrap;
 }
 .gh-review-btn:hover:not(:disabled) { background: rgba(var(--accent-rgb),0.2); }
+/* ▶ Resolver y ▶ Sin PR, juntos a la derecha */
+.gh-resolve-btn + .gh-resolve-btn { margin-left: 6px; }
 .gh-review-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 /* autorrevision (Mis PRs): solo la lupa, mas discreta */
 .gh-review-btn.self { padding: 1px 6px; background: transparent; border-color: transparent; }
@@ -287,6 +289,11 @@
    por encima (o con el foco del teclado) se despliegan hacia la izquierda sin mover la hora.
    La chincheta o ⤓ activos se ven siempre. */
 .gh-card-top .gh-top-spacer { flex: 1; }
+/* 🤖: ya hay una pestaña de Claude en Orca para esta tarjeta. Vacio, el hueco no ocupa nada */
+.gh-agent-slot:empty { display: none; }
+.gh-agent-btn { display: inline-flex; align-items: center; gap: 2px; padding: 0 5px; border: 1px solid transparent; border-radius: 6px; background: transparent; font-size: 13px; line-height: 1.4; cursor: pointer; }
+.gh-agent-btn span { font-size: 10px; font-weight: 700; color: var(--muted); }
+.gh-agent-btn:hover, .gh-agent-btn:focus-visible { border-color: rgba(var(--accent-rgb),0.45); background: rgba(var(--accent-rgb),0.1); }
 .gh-card-top .gh-ago { margin-left: 0; }
 .gh-card .gh-open,
 .gh-card .gh-pin-btn:not(.on) {

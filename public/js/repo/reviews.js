@@ -23,6 +23,7 @@ export const REVIEW_POLL_MS = 5000;
 const STARTING_TIMEOUT_MS = 3 * 60 * 1000;
 export const reviewableKeys = new Set();   // tarjetas con boton: "Me piden review" y re-reviews
 export const selfReviewKeys = new Set();   // mis PRs: solo la lupa, con el prompt de "self-review"
+export const resolvableKeys = new Set();   // issues asignadas (no use cases) sin worktree: ▶ /resolve-task
 export let reviewActivity = new Map();     // "repo#pr" -> { phase, startedAt, ... } (del servidor)
 const pendingStarts = new Map();    // "repo#pr" -> { phase: 'starting', startedAt } (recien pulsado)
 let reviewSignature = '';
@@ -104,22 +105,62 @@ export function reviewButton(key) {
   return `<button class="${cls}" type="button"${aria} title="${title}">${text}</button>`;
 }
 
-export async function startReview(key, btn) {
+// ▶ de una issue asignada que aun no tiene worktree: abre Claude en Orca con "resolve-task"
+export function resolveButton() {
+  return '<button class="gh-review-btn gh-resolve-btn" type="button" data-mode="resolve" title="Empezar la issue: abre en Orca una sesión con tu prompt de resolve-task (config.json)">▶ Resolver</button>'
+    + '<button class="gh-review-btn gh-resolve-btn" type="button" data-mode="resolveNoPr" title="Resolver sin PR: implementa y verifica, pero para antes del push y de crear la PR (resolve-task-no-pr en config.json)">▶ Sin PR</button>';
+}
+
+const resolving = new Set(); // evita lanzar dos veces la misma mientras llega la respuesta
+export async function startResolve(key, btn) {
+  const item = githubItems.get(key);
+  if (!item || resolving.has(key)) return;
+  resolving.add(key);
+  const siblings = [...btn.parentElement.querySelectorAll('.gh-resolve-btn')];
+  for (const b of siblings) b.disabled = true;
+  try {
+    const mode = btn.dataset.mode === 'resolveNoPr' ? 'resolveNoPr' : 'resolve';
+    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number, mode });
+    if (result.ok === false) throw new Error(result.error || 'error desconocido');
+    showToast(`#${item.number} en marcha`, mode === 'resolveNoPr'
+      ? 'Se ha abierto la sesión en Orca con /resolve-task: parará antes de subir y crear la PR.'
+      : 'Se ha abierto la sesión en Orca con /resolve-task.');
+    // ya no hacen falta los botones (el worktree aparecera con la proxima carga)
+    resolvableKeys.delete(key);
+    for (const b of btn.parentElement.querySelectorAll('.gh-resolve-btn')) b.remove();
+  } catch (err) {
+    for (const b of siblings) b.disabled = false;
+    showToast(`No se pudo empezar #${item.number}`, err.message);
+  } finally {
+    resolving.delete(key);
+  }
+}
+
+// Lo que dice el aviso al lanzar cada modo (los prompts salen de config.json)
+const LAUNCH_TEXT = {
+  review: ['Review', 'Se ha abierto la sesión en Orca con /review.'],
+  self: ['Autorrevisión', 'Se ha abierto la sesión en Orca con tu prompt de self-review.'],
+  comments: ['Revisión de comentarios', 'Claude te explicará cada comentario en el worktree de la rama. Dile qué aplicar.'],
+  apply: ['Aplicar cambios', 'Claude aplicará los comentarios en el worktree de la rama y los subirá a la PR.'],
+};
+
+// mode: review / self (por defecto, segun la columna), comments o apply (ventana de la PR)
+export async function startReview(key, btn, mode = selfReviewKeys.has(key) ? 'self' : 'review') {
   const item = githubItems.get(key);
   if (!item || chatReviewFor(key)) return;
-  const self = selfReviewKeys.has(key);
   btn.disabled = true;
   pendingStarts.set(key, { phase: 'starting', startedAt: Date.now() });
   renderGithub();
+  const [what, detail] = LAUNCH_TEXT[mode];
   try {
-    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number, self });
+    const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number, mode, branch: item.head });
     if (result.ok === false) throw new Error(result.error || 'error desconocido');
-    showToast(self ? `Autorrevisión de #${item.number} lanzada` : `Review de #${item.number} lanzada`,
-      self ? 'Se ha abierto la sesión en Orca con tu prompt de self-review.' : 'Se ha abierto la sesión en Orca con /review.');
+    showToast(`${what} de #${item.number} lanzada`, detail);
   } catch (err) {
     pendingStarts.delete(key);
     renderGithub();
-    showToast('No se pudo lanzar la review', err.message);
+    btn.disabled = false;
+    showToast(`No se pudo lanzar: ${what.toLowerCase()}`, err.message);
   }
 }
 

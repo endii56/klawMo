@@ -7,7 +7,8 @@ import './theme.js';
 import { moveTabIndicator } from './tabs.js';
 import { refresh } from './sessions/sessions.js';
 import './branches/branches.js';
-import { GH_REFRESH_MS, loadGithub } from './repo/data.js';
+import { GH_REFRESH_MS, githubData, loadGithub } from './repo/data.js';
+import { AGENTS_POLL_MS, pollAgents } from './repo/agents.js';
 import { updateRepoBadge } from './repo/seen.js';
 import { renderNotifyBtn } from './repo/notify.js';
 import { REVIEW_POLL_MS, pollReviews } from './repo/reviews.js';
@@ -30,6 +31,13 @@ pollReviews();
 setInterval(() => {
   if (!chat || ++reviewTicks % 3 === 0) pollReviews();
 }, REVIEW_POLL_MS);
+
+// 🤖 en las tarjetas con una pestaña de Claude abierta en Orca. La primera vez, en cuanto haya
+// tablero; luego cada 20 s (y al volver a la pagina, que con ella oculta no se consulta)
+// Con el chat de una review abierto no se consulta: el servidor se deja para el chat
+const firstAgents = setInterval(() => { if (githubData) { clearInterval(firstAgents); pollAgents(); } }, 1000);
+setInterval(() => { if (!chat) pollAgents(); }, AGENTS_POLL_MS);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !chat) pollAgents(); });
 
 // la lista de sesiones solo se pide con su pestaña a la vista (al entrar se carga al momento,
 // ver tabs.js): leerlas es lo que mas le cuesta al servidor y fuera de ella no se ve nada

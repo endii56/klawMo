@@ -3,7 +3,8 @@
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
 import { MY_REVIEW, REVIEW_STATES } from './constants.js';
 import { pinButtons, pins } from './pins.js';
-import { activeReview, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
+import { activeReview, resolvableKeys, resolveButton, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
+import { agentBadge } from './agents.js';
 import { unseen } from './seen.js';
 
 // ---- Tarjetas y columnas ----
@@ -57,6 +58,15 @@ function turnIcon(item) {
   if (!item.reReview) return '';
   const why = MY_LAST_REVIEW[item.myReview];
   return `<span class="gh-turn" title="Te toca revisarla de nuevo${why ? ` · ${why}` : ''}" aria-label="Te toca revisarla de nuevo">↻</span>`;
+}
+
+// Al reves: pidieron cambios y ya se ha vuelto a pedir review a quien los pidio (la pelota esta en
+// su tejado). Solo si no hay ya el ↻ de "te toca" en la misma tarjeta.
+function rerequestedIcon(item) {
+  const who = item.review?.rerequested || [];
+  if (item.reReview || who.length === 0) return '';
+  const title = `Review pedida de nuevo a ${who.join(', ')} tras pedir cambios`;
+  return `<span class="gh-turn gh-rerequested" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">↻</span>`;
 }
 
 // Franja de "bloqueada": la PR cierra alguna issue cuyo Status en el tablero de Projects es
@@ -130,13 +140,14 @@ export function renderCard(key, item) {
       <div class="gh-card-top">
         ${kindTag(item)}
         <span class="gh-num">#${item.number}</span>
-        ${turnIcon(item)}
+        ${turnIcon(item)}${rerequestedIcon(item)}
+        <span class="gh-agent-slot">${agentBadge(key)}</span>
         <span class="gh-top-spacer"></span>
         ${pinButtons(key)}
         <a class="gh-open" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="Abrir en GitHub">↗</a>
         <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
       </div>
       <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}</div>
+      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}${resolvableKeys.has(key) ? resolveButton() : ''}</div>
     </div>`;
 }

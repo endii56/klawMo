@@ -14,12 +14,24 @@ import { reviewActivity } from './reviews.js';
 
 export const CHAT_POLL_MS = 1000;
 const PENDING_TIMEOUT_MS = 60 * 1000;
-export let chat = null; // { key, repoLabel, pr, messages, state, terminal, closed, pending, timer, ... }
+export let chat = null; // { key, repoLabel, pr, tab, title, messages, state, terminal, closed, pending, timer, ... }
 const $id = (id) => document.getElementById(id);
 
 export function chatReviewFor(key) {
   const review = reviewActivity.get(key);
   return review?.sessionId ? review : null;
+}
+
+// Chat con una pestaña de Claude de la lista "Ya abiertas en Orca" (en vez del de la review). El
+// servidor busca su conversacion por el titulo; si no la encuentra, devuelve el motivo
+export async function openTabChat(key, repoLabel, handle) {
+  const res = await fetch(`/api/repo/${encodeURIComponent(repoLabel)}/tab-chat/open?handle=${encodeURIComponent(handle)}`);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return { ok: false, error: data.error || String(res.status) };
+  if (modalKey !== key) return { ok: true }; // se cerro la ventana mientras tanto
+  if (chat) stopChat();
+  startChat(key, { repoLabel, pr: null, sessionId: data.sessionId, tab: handle, title: data.title });
+  return { ok: true };
 }
 
 export function syncChat() {
@@ -37,6 +49,7 @@ const CHAT_CACHE_MAX = 2e6; // caracteres: una conversacion enorme no se guarda
 // { messages, terminal }: si la pestaña de Orca estaba, se puede escribir sin esperar a que el
 // servidor lo confirme (al enviar lo comprueba igualmente)
 function loadChatCache(key, sessionId) {
+  if (!sessionId) return { messages: [], terminal: null };
   try {
     const saved = JSON.parse(localStorage.getItem(CHAT_CACHE_PREFIX + key));
     if (saved?.sessionId === sessionId && Array.isArray(saved.messages)) return { messages: saved.messages, terminal: saved.terminal ?? null };
@@ -47,6 +60,7 @@ function loadChatCache(key, sessionId) {
 }
 
 function saveChatCache(c) {
+  if (c.tab) return; // las de pestañas elegidas no se guardan: se leen enteras al abrirlas
   try {
     const json = JSON.stringify({ sessionId: c.sessionId, terminal: c.terminal, messages: c.messages });
     if (json.length < CHAT_CACHE_MAX) localStorage.setItem(CHAT_CACHE_PREFIX + c.key, json);
@@ -60,14 +74,18 @@ function saveChatCache(c) {
 }
 
 function startChat(key, review) {
-  const saved = loadChatCache(key, review.sessionId);
+  const saved = review.tab ? { messages: [], terminal: true } : loadChatCache(key, review.sessionId);
   chat = {
     key, repoLabel: review.repoLabel, pr: review.pr, sessionId: review.sessionId,
+    tab: review.tab || null, title: review.title || null,
     messages: saved.messages, state: null, terminal: saved.terminal,
     closed: null, pending: [], first: true, loading: false, sending: false, note: null,
   };
   document.querySelector('#ghModal .gh-modal-panel').classList.add('split');
   $id('reviewChat').hidden = false;
+  const sub = document.querySelector('#reviewChat .rc-sub');
+  sub.textContent = chat.tab ? `· ${chat.title}` : '· sesión de la review';
+  sub.title = chat.tab ? 'Pestaña de Orca elegida en "Ya abiertas en Orca"' : '';
   $id('rcLog').innerHTML = '';
   if (chat.messages.length) {
     renderChatLog(0);
@@ -87,13 +105,16 @@ export function stopChat() {
   $id('reviewChat').hidden = true;
 }
 
-const chatUrl = (c, action) => `/api/repo/${encodeURIComponent(c.repoLabel)}/review/${c.pr}/${action}`;
+// review: /review/<pr>/...; pestaña elegida: /tab-chat/... con su handle
+const chatUrl = (c, action) => (c.tab
+  ? `/api/repo/${encodeURIComponent(c.repoLabel)}/tab-chat/${action}`
+  : `/api/repo/${encodeURIComponent(c.repoLabel)}/review/${c.pr}/${action}`);
 
 async function chatPost(c, action, payload = {}) {
   const res = await fetch(chatUrl(c, action), {
     method: 'POST',
     headers: JSON_HEADERS,
-    body: JSON.stringify(payload),
+    body: JSON.stringify(c.tab ? { ...payload, handle: c.tab } : payload),
   });
   const data = await res.json().catch(() => ({}));
   // 403: la pestaña lleva una clave que el servidor ya no reconoce (se abrio con otro arranque)
@@ -110,11 +131,12 @@ export async function pollChat() {
   c.loading = true;
   try {
     // el ultimo mensaje puede haber crecido (mas herramientas, mas texto): se pide desde el
-    const res = await fetch(`${chatUrl(c, 'chat')}?from=${Math.max(0, c.messages.length - 1)}`);
+    const tabParam = c.tab ? `handle=${encodeURIComponent(c.tab)}&` : '';
+    const res = await fetch(`${chatUrl(c, 'chat')}?${tabParam}from=${Math.max(0, c.messages.length - 1)}`);
     const data = await res.json().catch(() => ({}));
     if (chat !== c) return;
     if (!res.ok) {
-      c.closed = data.error || 'La sesión de la review ya no está abierta';
+      c.closed = data.error || (c.tab ? 'La sesión de esa pestaña ya no está abierta' : 'La sesión de la review ya no está abierta');
       renderChatChrome();
       return;
     }

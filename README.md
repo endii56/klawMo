@@ -63,6 +63,10 @@ variables de entorno (`${HOME}`, `%LOCALAPPDATA%`).
 | `review.args` | `["--dangerously-skip-permissions"]` | Sus argumentos. ⚠️ Con esta opción Claude ejecuta comandos **sin pedirte permiso** (si no, la review se para en el primero). Enviar la review sigue necesitando tu OK. Quítala si prefieres aprobar cada paso. |
 | `review.prompt` | `"/review {pr}"` | Primer mensaje para Claude; `{pr}` es el número de la PR. Vale cualquier texto: klawMo lo usa también para reconocer las reviews en curso. Sin comillas dobles, `` ` ``, `$` ni `\`. |
 | `self-review` | autorrevisión que busca bugs y mejoras | Primer mensaje para Claude al pulsar la 🔍 de una PR tuya (columna Mis PRs), con `{pr}` y las mismas reglas que `review.prompt`. Puede ser solo el texto o un objeto `{ "command", "args", "prompt" }`; lo que falte sale de `review`. |
+| `review-comments` | explica cada comentario y espera tu OK | Botón **💬 Revisar Comentarios** de la ventana de una PR tuya con review (comentada, aprobada o con cambios pedidos). Se abre en el **worktree de la rama** de la PR. Mismo formato y reglas que `self-review`. |
+| `apply-comments` | aplica los comentarios, los sube y responde en sus hilos | Botón **🛠️ Aplicar Cambios**: igual, pero sin pasar por la explicación. |
+| `resolve-task` | `/resolve-task {pr}` (`{pr}` es el número de la issue) | Botón **▶ Resolver** en las issues de "Asignado a mí" que no son use cases y aún no tienen worktree local (rama `tipo/<issue>-algo`). Se abre en la carpeta principal del repo. |
+| `resolve-task-no-pr` | `/resolve-task {pr}` pero parando antes del push y de crear la PR | Botón **▶ Sin PR**, al lado del anterior: implementa y verifica, y te deja el trabajo en local. |
 | `github.bots` | `["copilot", "dependabot", "github-actions"]` | Autores que no cuentan como personas, además de los que GitHub marca como bot. |
 | `github.statusField` | `"Status"` | Campo del tablero de GitHub Projects con el estado de las issues. |
 | `github.blockedStatuses` | `["Blocked"]` | Valores de ese campo que marcan una PR como bloqueada. |

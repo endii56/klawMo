@@ -4,8 +4,9 @@ import { postRepoAction } from '../core/api.js';
 import { escapeHtml } from '../core/format.js';
 import { showToast } from '../core/ui.js';
 import { kindTag } from './cards.js';
-import { CHAT_POLL_MS, chat, pollChat, stopChat, syncChat } from './chat.js';
-import { repoLabelOfKey } from './constants.js';
+import { CHAT_POLL_MS, chat, chatReviewFor, openTabChat, pollChat, stopChat, syncChat } from './chat.js';
+import { activeReview, startReview } from './reviews.js';
+import { isBotAuthor, repoLabelOfKey } from './constants.js';
 import { renderConversation } from './conversation.js';
 import { githubData, githubItems, refreshNow } from './data.js';
 import { renderBody, renderMeta, renderNews } from './detail.js';
@@ -44,10 +45,162 @@ function restoreDetails(root, state) {
   }
 }
 
-// "Pasar a Ready": solo en mis PRs en borrador, entre la info y la descripcion
-function readyButton(item) {
-  if (item.kind !== 'pr' || !item.isDraft || !modalCtx?.me || item.author !== modalCtx.me) return '';
-  return `<div class="gh-ready-row"><button class="gh-ready-btn" type="button" title="Quita el borrador en GitHub para que la puedan revisar">🚀 Pasar a Ready</button></div>`;
+// Botones de mis PRs, entre la info y la descripcion:
+//   "Pasar a Ready"        si esta en borrador
+//   "Revisar Comentarios"  si ya tiene review (comentada, aprobada o con cambios pedidos): Claude
+//   "Aplicar Cambios"      explica cada comentario, o los aplica directamente, en el worktree de la rama
+//   "Pedir review de nuevo" a quienes ya la hicieron (sin bots ni a quien ya tiene la peticion)
+//   "Mergear"              si no es borrador; activo solo si GitHub deja (mergeStateStatus)
+const COMMENTED_STATES = new Set(['commented', 'approved', 'changes']);
+const MERGEABLE = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS']);
+const MERGE_WHY = {
+  BLOCKED: 'Falta una aprobación o un check obligatorio',
+  DIRTY: 'Tiene conflictos con la rama base',
+  BEHIND: 'La rama va por detrás de la base: actualízala primero',
+  UNKNOWN: 'GitHub aún está calculando si se puede mergear',
+};
+const MERGE_METHOD = { SQUASH: 'se juntarán todos los commits en uno', MERGE: 'con un commit de merge', REBASE: 'poniendo los commits encima de la base (rebase)' };
+
+// quienes han dejado review y se les puede volver a pedir
+function reviewersToAsk(item) {
+  const pending = new Set(item.pendingReviewers || []);
+  const names = (item.latestReviews || []).map((r) => r.author);
+  return [...new Set(names)].filter((n) => n && n !== '?' && n !== modalCtx.me && !pending.has(n) && !isBotAuthor(n));
+}
+
+function prActions(key, item) {
+  if (item.kind !== 'pr' || !modalCtx?.me || item.author !== modalCtx.me) return '';
+  const buttons = [];
+  let extra = '';
+  if (item.isDraft) {
+    buttons.push('<button class="gh-ready-btn" type="button" data-action="ready" title="Quita el borrador en GitHub para que la puedan revisar">🚀 Pasar a Ready</button>');
+  } else {
+    const ok = MERGEABLE.has(item.mergeState);
+    const why = ok ? `Mergear en ${item.base}` : (MERGE_WHY[item.mergeState] || 'GitHub no deja mergearla ahora');
+    buttons.push(`<button class="gh-ready-btn" type="button" data-action="merge"${ok ? '' : ' disabled'} title="${escapeHtml(why)}">🔀 Mergear</button>`);
+  }
+  const ask = reviewersToAsk(item);
+  if (ask.length) {
+    buttons.push(`<button class="gh-ready-btn" type="button" data-action="rerequest-toggle" aria-expanded="false" title="Vuelve a pedir review a quien ya la hizo">🔁 Pedir review de nuevo</button>`);
+    const checks = ask.map((n) => `<label class="gh-rr-who"><input type="checkbox" value="${escapeHtml(n)}" checked> ${escapeHtml(n)}</label>`).join('');
+    extra = `<div class="gh-rr-panel" hidden>${checks}<button class="gh-ready-btn" type="button" data-action="rerequest-send">Pedir</button></div>`;
+  }
+  if (COMMENTED_STATES.has(item.review?.state)) {
+    const busy = chatReviewFor(key) || activeReview(key, item);
+    const attrs = busy ? ' disabled title="Claude ya está trabajando en esta PR: háblale desde el chat"' : '';
+    buttons.push(
+      `<button class="gh-ready-btn" type="button" data-mode="comments"${attrs || ' title="Claude lee los comentarios, te explica cada uno y te dice si lo aplicaría. Luego le dices qué aplicar"'}>💬 Revisar Comentarios</button>`,
+      `<button class="gh-ready-btn" type="button" data-mode="apply"${attrs || ' title="Claude aplica los comentarios en el worktree de la rama y los sube a la PR"'}>🛠️ Aplicar Cambios</button>`,
+    );
+  }
+  return buttons.length ? `<div class="gh-ready-row">${buttons.join('')}</div>${extra}` : '';
+}
+
+// Boton ocupado mientras gh trabaja; si falla, vuelve como estaba
+async function runPrAction(btn, busyText, action, payload) {
+  const original = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = `<span class="btn-spinner" aria-hidden="true"></span>${busyText}`;
+  const result = await postRepoAction(repoLabelOfKey(modalKey), action, payload)
+    .catch((err) => ({ ok: false, error: err.message }));
+  if (result.ok === false) {
+    btn.disabled = false;
+    btn.innerHTML = original;
+  }
+  return result;
+}
+
+async function rerequestReview(btn) {
+  const item = githubItems.get(modalKey);
+  const panel = btn.closest('.gh-rr-panel');
+  const reviewers = [...panel.querySelectorAll('input:checked')].map((i) => i.value);
+  if (!item || !reviewers.length) { showToast('Elige al menos a una persona', ''); return; }
+  const result = await runPrAction(btn, 'Pidiendo…', 'pr-rerequest', { pr: item.number, reviewers });
+  if (result.ok === false) { showToast('No se pudo pedir la review', result.error); return; }
+  showToast(`Review pedida de nuevo en #${item.number}`, reviewers.join(', '));
+  panel.hidden = true;
+  refreshNow();
+}
+
+async function mergePr(btn) {
+  const item = githubItems.get(modalKey);
+  if (!item) return;
+  const merge = modalCtx?.merge;
+  const how = merge ? MERGE_METHOD[merge.method] : null;
+  const text = `¿Mergear #${item.number} en ${item.base}?\n\n${item.title}`
+    + (how ? `\n\nSe mergea ${how}.` : '')
+    + (merge?.deleteBranch ? `\nGitHub borrará la rama remota ${item.head} (tu worktree local se queda).` : '')
+    + '\n\nNo se puede deshacer desde aquí.';
+  if (!confirm(text)) return;
+  const result = await runPrAction(btn, 'Mergeando…', 'pr-merge', { pr: item.number });
+  if (result.ok === false) { showToast('No se pudo mergear', result.error); return; }
+  showToast(`#${item.number} mergeada 🎉`, `En ${item.base}.`);
+  closeModal(); // ya no esta abierta: desaparece del tablero con la recarga
+  refreshNow();
+}
+
+// ---- Pestañas de Claude ya abiertas en Orca sobre esta PR/issue ----
+// Se buscan al abrir la ventana y en cada actualizacion (~0,5 s, sin bloquear): mientras, se
+// pinta lo ultimo que se encontro. Sin ninguna, la seccion no sale.
+let tabsState = { key: null, tabs: [] };
+
+function tabsHtml(key) {
+  const tabs = tabsState.key === key ? tabsState.tabs : [];
+  if (!tabs.length) return '';
+  const why = (t) => (t.reason === 'worktree' ? `worktree ${t.worktree}` : t.reason === 'pr' ? 'menciona el número' : `menciona la ${t.reason}`);
+  // la que se esta viendo en el chat de la derecha, marcada
+  const rows = tabs.map((t) => {
+    const active = chat?.key === key && chat.tab === t.handle;
+    return `
+    <div class="gh-tab-row${active ? ' active' : ''}">
+      <button class="gh-tab-link" type="button" data-handle="${escapeHtml(t.handle)}" aria-pressed="${active}" title="Ver esta conversación aquí, a la derecha">
+        <span class="gh-tab-title">${escapeHtml(t.title)}</span><span class="gh-tab-why">${escapeHtml(why(t))}</span>
+      </button>
+      <button class="gh-tab-orca" type="button" data-orca="${escapeHtml(t.handle)}" title="Ir a esta pestaña en Orca" aria-label="Ir a esta pestaña en Orca">↗</button>
+    </div>`;
+  }).join('');
+  return `<div class="gh-tabs-head">🗂️ Ya abiertas en Orca</div><div class="gh-tabs-list">${rows}</div>`;
+}
+
+function paintTabs(key) {
+  const el = document.getElementById('ghPrTabs');
+  if (el && modalKey === key) el.innerHTML = tabsHtml(key);
+}
+
+async function loadTabs(key, item) {
+  const params = new URLSearchParams({ number: String(item.number) });
+  if (item.kind === 'pr' && item.head) params.set('branch', item.head);
+  const issues = (item.linkedIssues || []).map((i) => i.number).filter(Boolean);
+  if (issues.length) params.set('issues', issues.join(','));
+  try {
+    const res = await fetch(`/api/repo/${encodeURIComponent(repoLabelOfKey(key))}/tabs?${params}`);
+    if (!res.ok) return; // Orca cerrado o similar: simplemente no se ensenan
+    tabsState = { key, tabs: await res.json() };
+    paintTabs(key);
+  } catch { /* sin servidor: nada que ensenar */ }
+}
+
+// Pone la conversacion de esa pestaña en el chat de la derecha. Si no se encuentra (pestaña nueva
+// que aun se llama "Claude Code", sesion de otra maquina...), se salta a Orca como antes
+async function showTabChat(btn) {
+  const key = modalKey;
+  const handle = btn.dataset.handle;
+  if (chat?.key === key && chat.tab === handle) return; // ya es la que se ve
+  btn.classList.add('loading');
+  const result = await openTabChat(key, repoLabelOfKey(key), handle).catch((err) => ({ ok: false, error: err.message }));
+  btn.classList.remove('loading');
+  if (result.ok === false) {
+    showToast('No puedo mostrar esa conversación aquí', `${result.error}. Te llevo a la pestaña en Orca.`);
+    focusTab(handle);
+    return;
+  }
+  paintTabs(key);
+}
+
+async function focusTab(handle) {
+  const result = await postRepoAction(repoLabelOfKey(modalKey), 'tab-focus', { handle })
+    .catch((err) => ({ ok: false, error: err.message }));
+  if (result.ok === false) showToast('No se pudo abrir la pestaña', result.error);
 }
 
 async function markReady(btn) {
@@ -81,7 +234,7 @@ export function openModal(key, { refresh = false } = {}) {
     modalReturnFocus = document.activeElement;
     // la foto y los avisos de ANTES de abrirla: es lo que se compara y se ensena como novedad
     const repo = (githubData || []).find((r) => r.repoLabel === repoLabelOfKey(key));
-    modalCtx = { since: snapshots.get(key) || null, events: unseen.get(key) || [], me: repo?.me || null };
+    modalCtx = { since: snapshots.get(key) || null, events: unseen.get(key) || [], me: repo?.me || null, merge: repo?.merge || null };
   }
   modalKey = key;
   markSeen(key);
@@ -94,9 +247,19 @@ export function openModal(key, { refresh = false } = {}) {
   document.getElementById('ghModalLink').href = item.url;
   // una actualizacion automatica deja los desplegables como los tenias (abiertos o cerrados)
   const openState = refresh ? detailsState(scroller) : null;
-  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + readyButton(item) + renderBody(item) + renderConversation(item, modalCtx);
+  // la lista de "Pedir review de nuevo", si la tenias abierta, sigue abierta y con lo que marcaste
+  const rrPanel = refresh ? scroller.querySelector('.gh-rr-panel:not([hidden])') : null;
+  const rrChecked = rrPanel ? new Map([...rrPanel.querySelectorAll('input')].map((i) => [i.value, i.checked])) : null;
+  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + prActions(key, item) + `<div id="ghPrTabs" class="gh-tabs">${tabsHtml(key)}</div>` + renderBody(item) + renderConversation(item, modalCtx);
   if (openState) restoreDetails(scroller, openState);
+  const newRr = rrChecked && scroller.querySelector('.gh-rr-panel');
+  if (newRr) {
+    newRr.hidden = false;
+    scroller.querySelector('[data-action="rerequest-toggle"]')?.setAttribute('aria-expanded', 'true');
+    for (const input of newRr.querySelectorAll('input')) if (rrChecked.has(input.value)) input.checked = rrChecked.get(input.value);
+  }
   syncChat();
+  loadTabs(key, item);
 
   if (modal.hidden || (modalClosing && !refresh)) {
     // tambien si se estaba cerrando: se corta el cierre y se vuelve a abrir
@@ -141,8 +304,26 @@ function closeModal() {
 
 document.getElementById('ghModal').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) { closeModal(); return; }
-  const readyBtn = e.target.closest('.gh-ready-btn');
-  if (readyBtn && !readyBtn.disabled) { markReady(readyBtn); return; }
+  const orcaBtn = e.target.closest('.gh-tab-orca');
+  if (orcaBtn) { focusTab(orcaBtn.dataset.orca); return; }
+  const tabBtn = e.target.closest('.gh-tab-link');
+  if (tabBtn) { showTabChat(tabBtn); return; }
+  const actionBtn = e.target.closest('.gh-ready-btn');
+  if (actionBtn && !actionBtn.disabled) {
+    const action = actionBtn.dataset.action;
+    if (actionBtn.dataset.mode) startReview(modalKey, actionBtn, actionBtn.dataset.mode);
+    else if (action === 'ready') markReady(actionBtn);
+    else if (action === 'merge') mergePr(actionBtn);
+    else if (action === 'rerequest-send') rerequestReview(actionBtn);
+    else if (action === 'rerequest-toggle') {
+      const panel = document.querySelector('#ghModalBody .gh-rr-panel');
+      if (panel) {
+        panel.hidden = !panel.hidden;
+        actionBtn.setAttribute('aria-expanded', String(!panel.hidden));
+      }
+    }
+    return;
+  }
   if (e.target.closest('.gh-jump')) {
     // "↓ Ir al primero": baja al primer comentario nuevo y lo resalta un momento
     const first = document.querySelector('#ghModalBody .is-new');

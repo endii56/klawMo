@@ -9,7 +9,8 @@ import { demoNote } from './demo.js';
 import { openModal } from './modal.js';
 import { toggleNotify } from './notify.js';
 import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
-import { reviewableKeys, selfReviewKeys, startReview } from './reviews.js';
+import { resolvableKeys, reviewableKeys, selfReviewKeys, startResolve, startReview } from './reviews.js';
+import { openAgent } from './agents.js';
 import { markAllSeen, markSeen, unseen } from './seen.js';
 
 // ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
@@ -117,7 +118,14 @@ export function renderGithub() {
   // y en "Mis PRs" la lupa sola (autorrevision)
   reviewableKeys.clear();
   selfReviewKeys.clear();
+  resolvableKeys.clear();
   for (const repo of githubData) {
+    // ▶ Resolver: issues asignadas que no son use cases y aun no tienen worktree local
+    for (const item of repo.assigned.items) {
+      if (item.kind === 'issue' && item.hasWorktree === false && !isUseCase(item.issueType)) {
+        resolvableKeys.add(itemKey(repo.repoLabel, item));
+      }
+    }
     for (const item of [...repo.reviewRequested.items, ...repo.reviewed.items.filter((i) => i.reReview)]) {
       reviewableKeys.add(itemKey(repo.repoLabel, item));
     }
@@ -162,6 +170,13 @@ repoContent.addEventListener('click', (e) => {
   }
   const card = e.target.closest('.gh-card');
   if (!card) return;
+  if (e.target.closest('.gh-agent-btn')) {
+    const key = card.dataset.key;
+    openAgent(key).then((done) => { if (!done) openModal(key); });
+    return;
+  }
+  const resolveBtn = e.target.closest('.gh-resolve-btn');
+  if (resolveBtn) { startResolve(card.dataset.key, resolveBtn); return; }
   const reviewBtn = e.target.closest('.gh-review-btn');
   if (reviewBtn) { startReview(card.dataset.key, reviewBtn); return; }
   const pinBtn = e.target.closest('.gh-pin-btn');
