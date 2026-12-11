@@ -9,7 +9,7 @@ import { demoNote } from './demo.js';
 import { openModal } from './modal.js';
 import { toggleNotify } from './notify.js';
 import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
-import { resolvableKeys, reviewableKeys, selfReviewKeys, startResolve, startReview } from './reviews.js';
+import { finishReview, resolvableKeys, reviewableKeys, selfReviewKeys, startResolve, startReview } from './reviews.js';
 import { openAgent } from './agents.js';
 import { markAllSeen, markSeen, unseen } from './seen.js';
 
@@ -175,6 +175,8 @@ repoContent.addEventListener('click', (e) => {
     openAgent(key).then((done) => { if (!done) openModal(key); });
     return;
   }
+  const doneBtn = e.target.closest('.gh-review-done');
+  if (doneBtn) { finishReview(card.dataset.key, doneBtn); return; }
   const resolveBtn = e.target.closest('.gh-resolve-btn');
   if (resolveBtn) { startResolve(card.dataset.key, resolveBtn); return; }
   const reviewBtn = e.target.closest('.gh-review-btn');

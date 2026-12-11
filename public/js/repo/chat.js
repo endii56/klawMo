@@ -1,10 +1,10 @@
 // Ventana de la PR: chat con la sesion de Claude de su review (mitad derecha). Detalles en docs/chat-de-review.md.
 
-import { JSON_HEADERS } from '../core/api.js';
 import { escapeHtml, formatAbsolute } from '../core/format.js';
 import { miniMarkdown } from './chat-markdown.js';
-import { modalKey } from './modal.js';
-import { reviewActivity } from './reviews.js';
+import { modalKey, paintTabs } from './modal.js';
+import { addPinned, finishReview, realReview, reviewActivity } from './reviews.js';
+import { JSON_HEADERS, postRepoAction } from '../core/api.js';
 
 // ---- Chat con Claude de la review (mitad derecha de la ventana) ----
 // Si la PR tiene una review en curso con su sesion de Claude, la ventana se parte en dos: la PR a
@@ -27,10 +27,20 @@ export function chatReviewFor(key) {
 export async function openTabChat(key, repoLabel, handle) {
   const res = await fetch(`/api/repo/${encodeURIComponent(repoLabel)}/tab-chat/open?handle=${encodeURIComponent(handle)}`);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) return { ok: false, error: data.error || String(res.status) };
+  if (!res.ok) return { ok: false, status: res.status, error: data.error || String(res.status) };
   if (modalKey !== key) return { ok: true }; // se cerro la ventana mientras tanto
+  // sin review en curso, la pestaña que eliges se queda fijada en la PR (en el servidor): la
+  // tarjeta la enseña como una review y al reabrirla sale su chat al momento
+  let pinned = false;
+  if (!realReview(key)) {
+    const pr = Number(key.split('#').pop());
+    const r = await postRepoAction(repoLabel, 'pin', { pr, handle, title: data.title }).catch(() => ({ ok: false }));
+    pinned = r.ok !== false;
+    if (pinned) addPinned(key, { repoLabel, pr, kind: 'pinned', sessionId: data.sessionId, tab: handle, title: data.title, startedAt: Date.now(), phase: 'waiting' });
+  }
+  if (modalKey !== key) return { ok: true };
   if (chat) stopChat();
-  startChat(key, { repoLabel, pr: null, sessionId: data.sessionId, tab: handle, title: data.title });
+  startChat(key, { repoLabel, pr: null, sessionId: data.sessionId, tab: handle, title: data.title, kind: pinned ? 'pinned' : null });
   return { ok: true };
 }
 
@@ -38,7 +48,7 @@ export function syncChat() {
   if (chat && chat.key === modalKey) return; // ya esta abierto: lo mantiene al dia su propio sondeo
   const review = modalKey ? chatReviewFor(modalKey) : null;
   if (chat) stopChat();
-  if (review) startChat(modalKey, review);
+  if (review) startChat(modalKey, review); // review en curso o pestaña fijada
 }
 
 // Conversacion guardada en este navegador: al reabrir una review se pinta al momento con lo que
@@ -60,7 +70,7 @@ function loadChatCache(key, sessionId) {
 }
 
 function saveChatCache(c) {
-  if (c.tab) return; // las de pestañas elegidas no se guardan: se leen enteras al abrirlas
+  if (c.tab && !c.pinned) return; // las pestañas elegidas de paso no se guardan; las fijadas si
   try {
     const json = JSON.stringify({ sessionId: c.sessionId, terminal: c.terminal, messages: c.messages });
     if (json.length < CHAT_CACHE_MAX) localStorage.setItem(CHAT_CACHE_PREFIX + c.key, json);
@@ -73,19 +83,26 @@ function saveChatCache(c) {
   }
 }
 
+const CHAT_SUB = { review: 'sesión de la review', self: 'autorrevisión', comments: 'revisión de comentarios', apply: 'aplicando cambios' };
+
 function startChat(key, review) {
-  const saved = review.tab ? { messages: [], terminal: true } : loadChatCache(key, review.sessionId);
+  const pinned = review.kind === 'pinned';
+  const saved = review.tab && !pinned ? { messages: [], terminal: true } : loadChatCache(key, review.sessionId);
   chat = {
     key, repoLabel: review.repoLabel, pr: review.pr, sessionId: review.sessionId,
-    tab: review.tab || null, title: review.title || null,
+    tab: review.tab || null, title: review.title || null, pinned,
     messages: saved.messages, state: null, terminal: saved.terminal,
     closed: null, pending: [], first: true, loading: false, sending: false, note: null,
   };
   document.querySelector('#ghModal .gh-modal-panel').classList.add('split');
   $id('reviewChat').hidden = false;
   const sub = document.querySelector('#reviewChat .rc-sub');
-  sub.textContent = chat.tab ? `· ${chat.title}` : '· sesión de la review';
-  sub.title = chat.tab ? 'Pestaña de Orca elegida en "Ya abiertas en Orca"' : '';
+  sub.textContent = chat.tab ? `· ${pinned ? '📌 ' : ''}${chat.title}` : `· ${CHAT_SUB[review.kind] || CHAT_SUB.review}`;
+  sub.title = chat.tab ? `Pestaña de Orca elegida en "Ya abiertas en Orca"${pinned ? ': se queda fijada en esta PR' : ''}` : '';
+  $id('rcUnpin').hidden = !pinned; // solo las pestañas fijadas se pueden soltar
+  $id('rcUnpin').disabled = false;
+  $id('rcDone').hidden = !!chat.tab; // solo el chat de la review en curso se puede dar por terminado
+  $id('rcDone').disabled = false; // es el mismo boton para todos los chats: no hereda el estado del anterior
   $id('rcLog').innerHTML = '';
   if (chat.messages.length) {
     renderChatLog(0);
@@ -303,6 +320,11 @@ $id('reviewChat').addEventListener('click', (e) => {
   if (!c) return;
   const key = e.target.closest('[data-key]')?.dataset.key;
   if (key) { sendChatKey(key); return; }
+  const unpin = e.target.closest('#rcUnpin');
+  // se suelta y se cierra el chat: sin review ni fijada, la tarjeta vuelve a abrirse sin chat
+  if (unpin) { if (c.pinned) finishReview(c.key, unpin).then(() => paintTabs(c.key)); return; }
+  const done = e.target.closest('#rcDone');
+  if (done) { if (!c.tab) finishReview(c.key, done); return; }
   const action = e.target.closest('[data-rc]')?.dataset.rc;
   if (action === 'stop') sendChatKey('esc');
   else if (action === 'focus') chatPost(c, 'focus').catch((err) => chatNote(c, err.message, true));

@@ -30,6 +30,13 @@ Cuando una PR tiene una review en curso (lanzada con **🔍 Revisar** o a mano c
   consola del servidor).
 - Una PR que ya tiene su sesión de review abierta lleva **🔍 Revisar**
   deshabilitado: se habla con esa sesión, no se abre otra.
+- **Pestañas fijadas (📌):** si la PR no tiene review en curso y eliges una
+  pestaña en "Ya abiertas en Orca", se queda fijada en esa PR y se comporta
+  como una review: la tarjeta lleva su borde y su franja en rosa (🤖 trabajando
+  / 📌 esperando) y al abrirla sale su chat al momento. Se guarda en
+  `.klawmo/pinned-tabs.json`, así que sobrevive a un reinicio. Si la PR tiene
+  una review de verdad, la review manda. Se suelta con **✕ Soltar** (en el chat
+  o en la franja) o sola al cerrar la pestaña en Orca.
 
 ## Cómo funciona la conexión
 

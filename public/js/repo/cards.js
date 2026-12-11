@@ -1,13 +1,30 @@
 // Pestaña Repo: HTML de una tarjeta (tipo, numero, ↻, franjas de bloqueada/cerrada, pastillas, Revisar).
 
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
-import { MY_REVIEW, REVIEW_STATES } from './constants.js';
+import { MY_REVIEW, REVIEW_STATES, repoLabelOfKey } from './constants.js';
+import { githubData } from './data.js';
 import { pinButtons, pins } from './pins.js';
-import { activeReview, resolvableKeys, resolveButton, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
+import { activeReview, pushActivity, pushBand, pushRing, resolvableKeys, resolveButton, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
 import { agentBadge } from './agents.js';
 import { unseen } from './seen.js';
 
 // ---- Tarjetas y columnas ----
+
+// Punto del CI en mis PRs, tras el numero: los checks del ultimo commit (los mismos que la ventana
+// de la PR). Se refresca con la carga completa de GitHub (como mucho cada 5 min si no cambia nada mas)
+const CI_DOT = {
+  pending: ['pending', 'CI en marcha'],
+  failure: ['failure', 'El CI ha fallado'],
+  success: ['success', 'El CI ha pasado'],
+  none: ['none', 'Sin CI en el último commit'],
+};
+function ciDot(key, item) {
+  if (item.kind !== 'pr' || !item.commits) return '';
+  const me = (githubData || []).find((r) => r.repoLabel === repoLabelOfKey(key))?.me;
+  if (!me || item.author !== me) return '';
+  const [cls, text] = CI_DOT[item.commits.at(-1)?.checks] || CI_DOT.none;
+  return `<span class="gh-ci ${cls}" title="${text}" aria-label="${text}"></span>`;
+}
 
 export function reviewPill(item) {
   const st = REVIEW_STATES[item.review?.state];
@@ -20,16 +37,19 @@ export function reviewPill(item) {
 
 // En la tarjeta solo lo que hace falta para decidir si abrirla. El color de fondo ya dice si
 // esta aprobada (verde), solo comentada (amarillo) o con cambios pedidos (rojo).
-// En la tarjeta, "cambios pedidos" solo sale si los has pedido tu (y entonces sobra el "tú ✗");
+// En la tarjeta, "cambios pedidos" solo sale si los has pedido tu (junto al "Tú ✗");
 // si los ha pedido otra persona la tarjeta sigue roja, pero sin la etiqueta. Los checks no van
 // en la tarjeta: estan en la ventana de la PR.
+const MY_REVIEW_COLOR = { APPROVED: 'green', CHANGES_REQUESTED: 'red', COMMENTED: 'amber' };
+
 function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
     if (item.isDraft) pills.push('<span class="gh-pill draft" title="PR en borrador: todavía no está lista para revisar">✏️ borrador</span>');
     const iRequestedChanges = item.myReview === 'CHANGES_REQUESTED';
     if (item.review?.state !== 'changes' || iRequestedChanges) pills.push(reviewPill(item));
-    if (item.myReview && MY_REVIEW[item.myReview] && !iRequestedChanges) pills.push(`<span class="gh-pill ${item.myReview === 'COMMENTED' ? 'amber' : 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
+    // tu ultima review, con su color: aprobada verde, cambios pedidos rojo, comentada amarilla
+    if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill ${MY_REVIEW_COLOR[item.myReview] || 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
   }
   if (item.subIssues) {
     const { completed, total } = item.subIssues;
@@ -129,17 +149,20 @@ export function renderCard(key, item) {
   const color = item.kind === 'pr' && REVIEW_STATES[item.review?.state] ? ` rv-${item.review.state}` : '';
   const pin = pins.get(key) === 'top' ? ' pinned' : pins.get(key) === 'bottom' ? ' sunk' : '';
   const review = activeReview(key, item);
-  const reviewCls = review ? ` reviewing ${review.phase}` : '';
+  // un agente haciendo git push a la rama: manda sobre el borde de la review mientras dura
+  const push = pushActivity.get(key) || null;
+  const reviewCls = review ? ` reviewing ${review.phase}` : push ? ' reviewing pushing' : '';
   return `
     <div class="gh-card${color}${pin}${blockedIssues(item).length ? ' blocked' : ''}${reviewCls}" data-key="${escapeHtml(key)}" role="button" tabindex="0" aria-haspopup="dialog">
       ${n ? `<span class="gh-notif" title="${escapeHtml(newsTitle)}">${n > 9 ? '9+' : n}</span>` : ''}
-      ${review ? reviewRing(review) : ''}
+      ${push ? pushRing() : review ? reviewRing(review) : ''}
       ${blockedBand(item)}
       ${closedBand(item)}
+      ${push ? pushBand(push) : ''}
       ${review ? reviewBand(review) : ''}
       <div class="gh-card-top">
         ${kindTag(item)}
-        <span class="gh-num">#${item.number}</span>
+        <span class="gh-num">#${item.number}</span>${ciDot(key, item)}
         ${turnIcon(item)}${rerequestedIcon(item)}
         <span class="gh-agent-slot">${agentBadge(key)}</span>
         <span class="gh-top-spacer"></span>

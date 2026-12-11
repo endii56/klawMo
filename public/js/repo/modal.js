@@ -4,8 +4,8 @@ import { postRepoAction } from '../core/api.js';
 import { escapeHtml } from '../core/format.js';
 import { showToast } from '../core/ui.js';
 import { kindTag } from './cards.js';
-import { CHAT_POLL_MS, chat, chatReviewFor, openTabChat, pollChat, stopChat, syncChat } from './chat.js';
-import { activeReview, startReview } from './reviews.js';
+import { CHAT_POLL_MS, chat, openTabChat, pollChat, stopChat, syncChat } from './chat.js';
+import { activeReview, realReview, startReview } from './reviews.js';
 import { isBotAuthor, repoLabelOfKey } from './constants.js';
 import { renderConversation } from './conversation.js';
 import { githubData, githubItems, refreshNow } from './data.js';
@@ -51,6 +51,8 @@ function restoreDetails(root, state) {
 //   "Aplicar Cambios"      explica cada comentario, o los aplica directamente, en el worktree de la rama
 //   "Pedir review de nuevo" a quienes ya la hicieron (sin bots ni a quien ya tiene la peticion)
 //   "Mergear"              si no es borrador; activo solo si GitHub deja (mergeStateStatus)
+//   "Abrir agente"         con review: Claude libre en el worktree de la rama, para lo que no es
+//                          de la review (no la ocupa: siempre activo)
 const COMMENTED_STATES = new Set(['commented', 'approved', 'changes']);
 const MERGEABLE = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS']);
 const MERGE_WHY = {
@@ -86,11 +88,13 @@ function prActions(key, item) {
     extra = `<div class="gh-rr-panel" hidden>${checks}<button class="gh-ready-btn" type="button" data-action="rerequest-send">Pedir</button></div>`;
   }
   if (COMMENTED_STATES.has(item.review?.state)) {
-    const busy = chatReviewFor(key) || activeReview(key, item);
+    const live = activeReview(key, item);
+    const busy = realReview(key) || (live && live.kind !== 'pinned');
     const attrs = busy ? ' disabled title="Claude ya está trabajando en esta PR: háblale desde el chat"' : '';
     buttons.push(
       `<button class="gh-ready-btn" type="button" data-mode="comments"${attrs || ' title="Claude lee los comentarios, te explica cada uno y te dice si lo aplicaría. Luego le dices qué aplicar"'}>💬 Revisar Comentarios</button>`,
-      `<button class="gh-ready-btn" type="button" data-mode="apply"${attrs || ' title="Claude aplica los comentarios en el worktree de la rama y los sube a la PR"'}>🛠️ Aplicar Cambios</button>`,
+      `<button class="gh-ready-btn" type="button" data-mode="apply"${attrs || ' title="Claude aplica los comentarios y los sube a la PR (en el worktree de la rama si lo tienes)"'}>🛠️ Aplicar Cambios</button>`,
+      '<button class="gh-ready-btn" type="button" data-action="agent" title="Abre en Orca un Claude que se pone en contexto con la PR y espera a que le digas qué hacer (prompt &quot;agent&quot; de config.json)">🤖 Abrir agente</button>',
     );
   }
   return buttons.length ? `<div class="gh-ready-row">${buttons.join('')}</div>${extra}` : '';
@@ -139,6 +143,23 @@ async function mergePr(btn) {
   refreshNow();
 }
 
+// 🤖 Abrir agente: Claude libre sobre la PR (en el worktree de la rama si lo hay). Luego sale en
+// "Ya abiertas en Orca" (se vuelve a buscar cuando Claude le haya puesto titulo a la pestaña)
+async function openPrAgent(btn) {
+  const key = modalKey;
+  const item = githubItems.get(key);
+  if (!item) return;
+  const original = btn.innerHTML;
+  const result = await runPrAction(btn, 'Abriendo…', 'review', { pr: item.number, mode: 'agent', branch: item.head });
+  if (result.ok === false) { showToast('No se pudo abrir el agente', result.error); return; }
+  btn.disabled = false;
+  btn.innerHTML = original;
+  showToast(`Agente abierto en #${item.number}`, result.inWorktree
+    ? 'Está en el espacio del worktree de la rama. Se pondrá en contexto y esperará a que le digas qué hacer.'
+    : 'No tienes worktree de la rama: está en la carpeta principal y te preguntará antes de tocar código.');
+  for (const ms of [3000, 20000]) setTimeout(() => { if (modalKey === key) loadTabs(key, item); }, ms);
+}
+
 // ---- Pestañas de Claude ya abiertas en Orca sobre esta PR/issue ----
 // Se buscan al abrir la ventana y en cada actualizacion (~0,5 s, sin bloquear): mientras, se
 // pinta lo ultimo que se encontro. Sin ninguna, la seccion no sale.
@@ -162,7 +183,7 @@ function tabsHtml(key) {
   return `<div class="gh-tabs-head">🗂️ Ya abiertas en Orca</div><div class="gh-tabs-list">${rows}</div>`;
 }
 
-function paintTabs(key) {
+export function paintTabs(key) {
   const el = document.getElementById('ghPrTabs');
   if (el && modalKey === key) el.innerHTML = tabsHtml(key);
 }
@@ -314,6 +335,7 @@ document.getElementById('ghModal').addEventListener('click', (e) => {
     if (actionBtn.dataset.mode) startReview(modalKey, actionBtn, actionBtn.dataset.mode);
     else if (action === 'ready') markReady(actionBtn);
     else if (action === 'merge') mergePr(actionBtn);
+    else if (action === 'agent') openPrAgent(actionBtn);
     else if (action === 'rerequest-send') rerequestReview(actionBtn);
     else if (action === 'rerequest-toggle') {
       const panel = document.querySelector('#ghModalBody .gh-rr-panel');
