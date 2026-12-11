@@ -92,8 +92,15 @@ están en la ventana de la PR). Las PRs se colorean según sus reviews (de
 personas: no cuentan bots como Copilot ni el propio autor): **verde**
 aprobada, **amarillo** solo comentarios (o aprobaciones que aún no bastan),
 **rojo** cambios pedidos. La etiqueta "cambios pedidos" solo sale si los has
-pedido tú (y entonces sobra el "Tú ✗"); si los ha pedido otra persona la
-tarjeta sigue roja, pero sin la etiqueta.
+pedido tú; si los ha pedido otra persona la tarjeta sigue roja, pero sin la
+etiqueta. Tu última review va en una etiqueta con su color: **Tú ✓** verde,
+**Tú ✗** rojo y **Tú 💬** amarillo.
+
+**CI de tus PRs**: en las PRs que has abierto tú, justo después del número,
+un punto con los checks del último commit: 🟠 naranja latiendo (en marcha),
+🔴 rojo (ha fallado), 🟢 verde (ha pasado) o ⚪ gris (ese commit no tiene CI).
+Sale de la carga completa de GitHub, así que puede tardar hasta ~5 min en
+cambiar (que acabe el CI no cambia la fecha de la PR).
 
 **Lanzar una review (🔍 Revisar)**: las tarjetas de "Me piden review" y las
 re-reviews ("↻ Te toca revisar") tienen un botón que abre en **Orca** una
@@ -124,6 +131,38 @@ su arranque para no confundirlo con otro proceso que reutilice el pid). Una
 sesión viva y parada sí te está esperando. En Windows y Mac nativos no hay
 `/proc`: ahí la review se da por abandonada tras 1 h sin moverse. Para verlo sin lanzar nada:
 `?demo=reviewing`.
+
+La fase sigue **de quién es el turno**, lo mismo que ve el chat: en cuanto
+Claude termina de contestar (o te pregunta algo) pasa a "lista", aunque acabe
+de escribir. Si está trabajando de verdad (una herramienta larga, un push)
+sigue girando aunque no escriba nada, hasta 30 min sin moverse.
+
+**Tipos y colores**: las reviews de PRs de compañeros van como siempre; el
+trabajo sobre **tus** PRs tiene su texto y su color: 🔍 autorrevisión (cian),
+💬 revisión de comentarios (violeta) y 🛠️ aplicar cambios (naranja). Estos
+tres se abren en el espacio de Orca del **worktree de la rama** si lo tienes,
+y si no en la carpeta principal (al lanzarlo, el aviso te dice dónde).
+
+**✓ Terminar**: la franja y el chat llevan un ✓ para dar por terminada
+cualquier review desde klawMo sin cerrar su pestaña de Orca (p. ej. ya
+aplicaste los cambios y no quieres verla más como "lista"). Se guarda en
+`.klawmo/finished-reviews.json`; si en esa sesión vuelves a lanzar el prompt,
+vuelve a contar.
+
+**Push en marcha**: cuando cualquier sesión de Claude del repo está haciendo
+`git push` (también en segundo plano), la tarjeta de la PR de esa rama (o la
+de la review o pestaña fijada de esa sesión) lleva el borde en lima y la
+franja "⬆ Subiendo cambios a la PR". Un push de más de 10 min (30 si va en
+segundo plano) se da por colgado.
+
+**Pestañas fijadas (📌)**: en una PR o issue sin review en curso, si eliges
+una pestaña en "🗂️ Ya abiertas en Orca" se queda fijada y se comporta como
+una review: borde y franja en rosa (🤖 Agente trabajando / 📌 Agente
+esperando) y su chat sale al abrir la tarjeta. Se guarda en
+`.klawmo/pinned-tabs.json`. Una review de verdad manda sobre ella. Se suelta
+con **✕ Soltar** (en el chat o en la franja) o sola al cerrar la pestaña. Al
+abrir una tarjeta, el servidor ya busca la conversación de cada pestaña de la
+lista, así que al pulsarla el chat sale al momento.
 
 **Chat con Claude de la review** (explicado con esquemas en
 [`chat-de-review.md`](chat-de-review.md)): al abrir una PR con review en curso, la
@@ -236,6 +275,11 @@ o la última carga completa tiene más de 5 minutos (el estado de los checks no
 cambia la fecha de la PR), rehace la carga completa (~8 llamadas, ~7 s). El
 botón ↻ Actualizar fuerza la carga completa. Luego compara con la foto
 anterior.
+
+**Si GitHub falla**: un fallo pasajero (502, 503, 504 o la conexión cortada)
+se reintenta una vez a los 2 s. Si vuelve a fallar, esa columna enseña lo de
+la carga anterior con el aviso "No se pudo cargar del todo: … (se ve lo de la
+carga anterior)", y la siguiente vuelta lo pide todo de nuevo.
 
 **Sin esperas al abrir**: cada carga completa se guarda en `.klawmo/github-cache.json`
 (ignorado por git). Al arrancar el servidor, o al abrir la página, el tablero
