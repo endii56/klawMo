@@ -48,6 +48,7 @@ export function snapshotOf(item, at = Date.now(), opened = false) {
     bodyHash: textHash(item.body || ''),
     labels: item.labels,
     reviewState: item.review?.state || null,
+    botReview: item.botReview?.state || null,
     isDraft: !!item.isDraft,
     checksFailed: item.checks?.failed || 0,
     threadsOpen: (item.threads || []).filter((t) => !t.resolved).length,

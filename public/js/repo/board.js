@@ -14,8 +14,23 @@ import { openAgent } from './agents.js';
 import { markAllSeen, markSeen, unseen } from './seen.js';
 
 // ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
+// Segun "github.hierarchy" (llega con cada repo):
+//   useCase: las tasks se apilan bajo su use case (tipo de issue "Use Case")
+//   parent:  cada sub-issue bajo su padre, sea del tipo que sea (repos sin tipos de issue)
 
 const isUseCase = (type) => (type || '').toLowerCase().replace(/[^a-z]/g, '') === 'usecase';
+
+// Issue que agrupa a otras (use case, o con "parent" cualquiera con sub-issues): no se "resuelve"
+// con ▶, se resuelven sus hijas
+function isContainer(repo, item) {
+  return repo.hierarchy === 'parent' ? !!item.subIssues?.total : isUseCase(item.issueType);
+}
+
+// Numero del grupo en el que va una tarjeta (el de su padre, o el suyo si es contenedora), o null
+function groupOf(repo, item) {
+  if (repo.hierarchy === 'parent') return item.parent ? item.parent.number : item.subIssues?.total ? item.number : null;
+  return item.parent && isUseCase(item.parent.type) ? item.parent.number : isUseCase(item.issueType) ? item.number : null;
+}
 
 // Cuando el use case de una task no esta en la columna (no es tuyo, o esta cerrado) se
 // pinta una cabecera "fantasma" con su numero y titulo, para no perder el contexto.
@@ -43,11 +58,9 @@ function renderStack(repo, group) {
 // grupo se coloca donde toque a su miembro mejor colocado (si fijas una task arriba, sube
 // todo su use case). Un use case sin tasks en la columna sale como tarjeta normal.
 function columnCards(repo, items) {
-  const groupOf = (item) => (item.parent && isUseCase(item.parent.type) ? item.parent.number
-    : isUseCase(item.issueType) ? item.number : null);
   const groups = new Map();
   for (const item of items) {
-    const g = groupOf(item);
+    const g = groupOf(repo, item);
     if (g === null) continue;
     if (!groups.has(g)) groups.set(g, { head: null, ghost: null, children: [] });
     const group = groups.get(g);
@@ -60,7 +73,7 @@ function columnCards(repo, items) {
   const emitted = new Set();
   const parts = [];
   for (const item of items) {
-    const g = groupOf(item);
+    const g = groupOf(repo, item);
     const group = g === null ? null : groups.get(g);
     if (!group || group.children.length === 0) {
       parts.push(renderCard(itemKey(repo.repoLabel, item), item));
@@ -120,9 +133,9 @@ export function renderGithub() {
   selfReviewKeys.clear();
   resolvableKeys.clear();
   for (const repo of githubData) {
-    // ▶ Resolver: issues asignadas que no son use cases y aun no tienen worktree local
+    // ▶ Resolver: issues asignadas que no agrupan a otras (use cases...) y aun no tienen worktree local
     for (const item of repo.assigned.items) {
-      if (item.kind === 'issue' && item.hasWorktree === false && !isUseCase(item.issueType)) {
+      if (item.kind === 'issue' && item.hasWorktree === false && !isContainer(repo, item)) {
         resolvableKeys.add(itemKey(repo.repoLabel, item));
       }
     }

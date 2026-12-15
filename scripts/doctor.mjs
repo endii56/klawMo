@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadConfig } from '../lib/config.mjs';
+import { loadConfig, PROMPT_KEYS, RUNNING_MODE_NAMES } from '../lib/config.mjs';
 import { execFileAsync, parseWslPath, runGit, runGh, shellEscape } from '../lib/exec.mjs';
 import { orcaCliPath, runOrca } from '../lib/orca.mjs';
 
@@ -48,8 +48,24 @@ console.log('General');
 const major = Number(process.versions.node.split('.')[0]);
 if (major >= 18) ok(`Node ${process.versions.node}`);
 else bad(`Node ${process.versions.node}: hace falta la 18 o más`);
-if (fs.existsSync(new URL('../config.json', import.meta.url))) ok('config.json encontrado');
+const configFile = new URL('../config.json', import.meta.url);
+if (fs.existsSync(configFile)) ok('config.json encontrado');
 else warn('no hay config.json: se usan los valores por defecto (copia config.example.json)');
+const fromEnv = process.env.KLAWMO_RUNNING_MODE !== undefined ? ', de KLAWMO_RUNNING_MODE' : '';
+ok(`modo de trabajo ${config.runningMode}: ${RUNNING_MODE_NAMES[config.runningMode]}${fromEnv}`);
+// prompts puestos fuera de "running_modes": valen en todos los modos y tapan los de serie del modo
+if (config.runningMode !== 1 && fs.existsSync(configFile)) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    const inMode = raw.running_modes?.[config.runningMode] || {};
+    const shadowing = PROMPT_KEYS.filter((k) => raw[k] !== undefined && inMode[k] === undefined && k !== 'agent');
+    if (shadowing.length) {
+      warn(`en config.json tienes ${shadowing.map((k) => `"${k}"`).join(', ')} fuera de "running_modes": mandan sobre los prompts del modo ${config.runningMode}. Si son de otro modo, muévelos a "running_modes"."1"`);
+    }
+  } catch {
+    // config.json roto: loadConfig ya habria parado
+  }
+}
 
 console.log('\nSesiones de Claude Code ("sources")');
 for (const source of config.sources) {
@@ -71,8 +87,10 @@ try {
   else bad(`${err.message}: sin Orca no se pueden lanzar reviews ni usar su chat`);
 }
 
-const { command, prompt } = config.review;
-const skill = prompt.trim().match(/^\/([^\s/]+)/)?.[1];
+const { command } = config.review;
+// las skills "/nombre" que usan los prompts de los botones (al principio o sueltas en el texto)
+const PROMPTS = ['review', 'selfReview', 'reviewComments', 'applyComments', 'resolveTask', 'resolveTaskNoPr', 'agent'];
+const skills = [...new Set(PROMPTS.flatMap((k) => [...config[k].prompt.matchAll(/(?:^|\s)\/([a-z][\w-]*)/gi)].map((m) => m[1])))];
 
 if (config.repos.length === 0) {
   console.log('\nRepos');
@@ -94,12 +112,27 @@ for (const repo of config.repos) {
   try {
     const login = (await runGh(repo.path, ['api', 'user', '--jq', '.login'])).trim();
     ok(`gh con sesión de @${login}`);
+    // con sesion no basta: esa cuenta tiene que poder ver el repo (p. ej. uno de una organizacion)
+    try {
+      const nwo = (await runGh(repo.path, ['repo', 'view', '--json', 'nameWithOwner', '-q', '.nameWithOwner'])).trim();
+      ok(`@${login} puede ver ${nwo} en GitHub`);
+      // el Status del tablero de Projects pide "read:project": sin el, GitHub rechaza la consulta del
+      // detalle entera (descripciones, conversacion, issues enlazadas). Los tokens finos no traen
+      // la cabecera de scopes: entonces no se puede saber
+      const head = await runGh(repo.path, ['api', '-i', 'user']).catch(() => '');
+      const scopes = head.match(/^x-oauth-scopes:(.*)$/im)?.[1];
+      if (scopes !== undefined && !/\b(read:)?project\b/.test(scopes)) {
+        bad(`a la sesión de gh le falta el permiso "read:project" (para el Status del tablero): gh auth refresh -s read:project${parseWslPath(repo.path) ? ' (dentro de WSL)' : ''}`);
+      }
+    } catch (err) {
+      bad(`@${login} no puede ver este repo en GitHub (¿falta acceso a la organización o es otra cuenta?): ${firstLine(err)}`);
+    }
   } catch (err) {
     bad(`gh no está instalado o sin sesión (prueba "gh auth login"${parseWslPath(repo.path) ? ' dentro de WSL' : ''}): ${firstLine(err)}`);
   }
   if (await hasCommand(repo.path, command)) ok(`"${command}" disponible para las reviews`);
   else bad(`no encuentro "${command}" (review.command) en el entorno de este repo`);
-  if (skill) {
+  for (const skill of skills) {
     const found = findSkill(repo.path, skill);
     if (found) ok(`skill /${skill}: ${found}`);
     else warn(`no veo la skill /${skill} en el repo; si es tuya (global) o de un plugin, ignora este aviso`);

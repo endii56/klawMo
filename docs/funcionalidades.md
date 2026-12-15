@@ -112,7 +112,9 @@ en el primero)
 `config.json`, y la ruta de Orca de `"orca.cli"` (ver
 [Configuración](../README.md#️-configuración)). La skill de review del repo hace el resto
 (worktree, análisis…) y **no envía nada sin tu OK**: el último paso lo das en
-esa pestaña. El navegador solo manda el número de la PR; el servidor lo valida
+esa pestaña. En el [modo 2](../README.md#-modos-de-trabajo) la skill revisa la
+rama en la que está, así que el prompt de serie le pide a Claude que traiga
+antes la rama de la PR a un worktree aparte (`review/<PR>`). El navegador solo manda el número de la PR; el servidor lo valida
 y llama a Orca sin pasar por una shell.
 
 **Review en curso**: mientras hay una review de una PR en marcha (lanzada con
@@ -217,11 +219,33 @@ termina no cambia la fecha de la PR, así que su resultado se ve en la
 siguiente carga completa (como mucho 5 min).
 
 **PRs bloqueadas**: si una PR cierra alguna issue (task, concern, bug, use
-case… las enlazadas con "Fixes #N") cuyo **Status en el tablero de Projects es
-"Blocked"**, o cuyo **padre** lo está (p. ej. el use case de la task), la
-tarjeta lleva arriba una franja roja con rayas: "⛔ Bloqueada · #N" (al pasar
-el ratón dice qué issue es y si es el padre). En la ventana de detalle, la fila
-"Issue enlazada" muestra cada issue con su tipo y su Status, y debajo su padre.
+case… las enlazadas con "Fixes #N", "Resolves #N"…) cuyo **Status en el
+tablero de Projects es "Blocked"**, o cuyo **padre** lo está (p. ej. el use
+case de la task), la tarjeta lleva arriba una franja roja con rayas: "⛔
+Bloqueada · #N" (al pasar el ratón dice qué issue es, por qué y si es el
+padre). En la ventana de detalle, la fila "Issue enlazada" muestra cada issue
+con su tipo y su Status, y debajo su padre.
+
+Con `github.blockedByDependencies` (de serie en el [modo 2](../README.md#-modos-de-trabajo))
+también cuentan las **dependencias de GitHub**: una issue *bloqueada por* otra
+que sigue abierta bloquea la PR igual (las que bloquean y ya están cerradas no
+cuentan). En la ventana sale "⛔ bloqueada por #M" junto a la issue. Y las
+issues de "Asignado a mí" bloqueadas así llevan su propia franja ("⛔
+Bloqueada · por #M") y la fila "Bloqueada por" en su ventana, para no empezar
+algo que todavía no se puede hacer.
+
+**Review automática** (`github.reviewBots`, de serie en el modo 2): si un bot
+revisa las PRs en la CI, su último veredicto sale aparte en la tarjeta, sin
+mezclarse con las reviews de personas: **🤖 ✓** verde (aprobó), **🤖 ✗** rojo
+(pidió cambios) o **🤖 💬** amarillo (comentó). Si es de un commit anterior al
+último, sale en gris y cursiva: el bot todavía no ha mirado lo nuevo. En la
+ventana va en la fila "Review automática" (quién y cuándo), en 🆕 Novedades
+sale si ha cambiado ("Review automática: comentada → cambios pedidos") y en
+**tus** PRs avisa cuando da un veredicto nuevo sobre el último commit.
+
+**Riesgo** (`github.riskLabelPrefix`, de serie en el modo 2): las etiquetas de
+riesgo como `risk:high` salen en la tarjeta y en la ventana: **⚠ low** verde,
+**⚠ medium** amarillo, **⚠ high** rojo.
 
 **PRs de issues cerradas**: si la issue que cierra la PR, o su padre, ya está
 **cerrada**, la tarjeta lleva una franja neutra ("🔒 Use case cerrado · #N",
@@ -238,6 +262,12 @@ cabecera "fantasma" con borde discontinuo y su enlace, para no perder el
 contexto. El grupo se coloca donde toque a su miembro mejor colocado (si
 fijas una task arriba, sube con su use case). En la ventana de detalle de una
 task sale a qué use case pertenece.
+
+En repos sin tipos de issue (`github.hierarchy: "parent"`, de serie en el
+modo 2) se apila igual cada **sub-issue bajo su padre**, sea épica, sub-épica
+o lo que sea, y el padre lleva cuántas de sus sub-issues están hechas. En ese
+caso ▶ Resolver no sale en las issues que tienen sub-issues: se resuelven sus
+hijas.
 
 Cada tarjeta tiene dos botones (salen al pasar por encima, o siempre si están
 activos): **📌 Fijar arriba** y **⤓ Mandar al final**. Las fijadas van primero

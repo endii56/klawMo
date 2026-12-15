@@ -1,7 +1,7 @@
 // Ventana de la PR: datos (autor, rama, issues, review, checks...), descripcion y recuadro de novedades.
 
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
-import { kindTag, reviewPill } from './cards.js';
+import { botReviewPill, kindTag, reviewPill, riskPill } from './cards.js';
 import { isBotAuthor, REVIEW_DECISIONS } from './constants.js';
 import { isNewEvent } from './conversation.js';
 import { textHash } from './seen.js';
@@ -41,20 +41,31 @@ export function renderBody(item) {
     : '<div class="md"><p class="ago">Sin descripción.</p></div>';
 }
 
+const blockerLinks = (list) => list
+  .map((b) => `<a class="ext-link" href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">#${b.number} ${escapeHtml(b.title)}</a>`)
+  .join('<br>');
+
 export function renderMeta(item) {
   const rows = [['Autor', escapeHtml(item.author)]];
   if (item.parent) {
     const p = item.parent;
     rows.push(['Pertenece a', `${kindTag({ kind: 'issue', issueType: p.type })} <a class="ext-link" href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer">#${p.number} ${escapeHtml(p.title)}</a>${p.state === 'CLOSED' ? ' <span class="ago">(cerrado)</span>' : ''}`]);
   }
-  if (item.subIssues) rows.push(['Tasks', `${item.subIssues.completed} de ${item.subIssues.total} completadas`]);
+  if (item.subIssues) rows.push(['Sub-issues', `${item.subIssues.completed} de ${item.subIssues.total} completadas`]);
+  // issues abiertas que la bloquean (dependencias de GitHub)
+  if (item.kind === 'issue' && item.blockedBy?.length) rows.push(['Bloqueada por', blockerLinks(item.blockedBy)]);
+  if (item.risk) rows.push(['Riesgo', riskPill(item)]);
   if (item.kind === 'pr') {
     rows.push(['Rama', `<code>${escapeHtml(item.head)}</code> → <code>${escapeHtml(item.base)}</code>`]);
-    // issues que cierra la PR, con su Status en el tablero (resaltado si esta en Blocked)
+    // issues que cierra la PR, con su Status en el tablero (resaltado si esta en Blocked) y las
+    // issues abiertas que la bloquean
     if (item.linkedIssues?.length) {
+      // sin "blockedStatus" (cargas guardadas de antes) el bloqueo era siempre por el Status
+      const statusBlocks = (i) => (i.blockedStatus !== undefined ? !!i.blockedStatus : i.blocked);
       const statusPill = (i) => (i.state === 'CLOSED' ? '<span class="gh-pill closed-state">🔒 cerrada</span> ' : '') + (i.status
-        ? `<span class="gh-pill ${i.blocked ? 'blocked-status' : 'gray'}">${i.blocked ? '⛔ ' : ''}${escapeHtml(i.status)}</span>`
-        : '<span class="ago">sin status</span>');
+        ? `<span class="gh-pill ${statusBlocks(i) ? 'blocked-status' : 'gray'}">${statusBlocks(i) ? '⛔ ' : ''}${escapeHtml(i.status)}</span>`
+        : '<span class="ago">sin status</span>')
+        + (i.blockedBy?.length ? ` <span class="gh-pill blocked-status" title="${escapeHtml(i.blockedBy.map((b) => `#${b.number} ${b.title}`).join('\n'))}">⛔ bloqueada por ${i.blockedBy.map((b) => `#${b.number}`).join(', ')}</span>` : '');
       const issueLine = (i) => `${kindTag({ kind: 'issue', issueType: i.type })} <a class="ext-link" href="${escapeHtml(i.url)}" target="_blank" rel="noopener noreferrer">#${i.number} ${escapeHtml(i.title)}</a> ${statusPill(i)}`;
       rows.push([item.linkedIssues.length > 1 ? 'Issues enlazadas' : 'Issue enlazada', item.linkedIssues.map((i) => issueLine(i)
         // su padre (p. ej. el use case de la task), que tambien puede bloquear la PR
@@ -66,6 +77,13 @@ export function renderMeta(item) {
     if (item.reReview) {
       const mine = { CHANGES_REQUESTED: 'pediste cambios', APPROVED: 'la aprobaste', COMMENTED: 'comentaste' }[item.myReview] || 'la revisaste';
       rows.push(['Re-review', `<span class="gh-pill rereview">↻ te piden que vuelvas a revisarla</span> <span class="ago">(la última vez ${mine})</span>`]);
+    }
+    // veredicto del bot que revisa en la CI ("github.reviewBots")
+    if (item.botReview && botReviewPill(item)) {
+      const b = item.botReview;
+      const ago = b.at ? formatAgo(Date.parse(b.at)) : null;
+      const when = ago ? ` · ${ago === 'ahora' ? ago : `hace ${ago}`}` : '';
+      rows.push(['Review automática', `${botReviewPill(item)} <span class="ago">(${escapeHtml(b.author)}${when}${b.stale ? ' · en un commit anterior: falta que mire lo último' : ''})</span>`]);
     }
     const humans = item.latestReviews.filter((r) => !isBotAuthor(r.author));
     const verb = { APPROVED: 'aprobó', CHANGES_REQUESTED: 'pidió cambios', COMMENTED: 'comentó', DISMISSED: 'descartada' };
@@ -83,6 +101,7 @@ export function renderMeta(item) {
 }
 
 const REVIEW_STATE_LABEL = { approved: 'aprobada', commented: 'comentada', changes: 'cambios pedidos' };
+const BOT_STATE_LABEL = { APPROVED: 'aprobada', COMMENTED: 'comentada', CHANGES_REQUESTED: 'cambios pedidos', DISMISSED: 'descartada' };
 
 // Que ha cambiado respecto a la foto: lista de frases (HTML) para el recuadro de novedades.
 function describeChanges(item, ctx) {
@@ -101,6 +120,11 @@ function describeChanges(item, ctx) {
       const now = item.review?.state || null;
       if (before.reviewState !== now) {
         lines.push(`Review: ${REVIEW_STATE_LABEL[before.reviewState] || 'sin reviews'} → <b>${REVIEW_STATE_LABEL[now] || 'sin reviews'}</b>`);
+      }
+      // fotos de antes de existir el campo: undefined, no se compara
+      const botNow = item.botReview?.state || null;
+      if (before.botReview !== undefined && before.botReview !== botNow) {
+        lines.push(`Review automática: ${BOT_STATE_LABEL[before.botReview] || 'sin review'} → <b>${BOT_STATE_LABEL[botNow] || 'sin review'}</b>`);
       }
       if (before.isDraft && !item.isDraft) lines.push('Ya <b>no es borrador</b>: lista para revisar');
       if (!before.isDraft && item.isDraft) lines.push('Ha vuelto a <b>borrador</b>');

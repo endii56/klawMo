@@ -80,6 +80,7 @@
 .gh-pill.gray { color: var(--gray); }
 .gh-pill.draft { color: var(--muted); border: 1px dashed var(--border-strong); border-radius: 999px; padding: 0 7px; }
 .gh-pill.amber { color: #fbbf24; }
+.gh-pill.stale { opacity: 0.75; font-style: italic; }
 .gh-pill.rereview { color: #c4b5fd; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45); border-radius: 999px; padding: 0 7px; }
 
 /* boton Actualizar mientras recarga a peticion del usuario */

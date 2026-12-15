@@ -1,4 +1,6 @@
 {
+  "running_mode": 1,
+
   "repos": [
     { "label": "mi-repo", "path": "~/proyectos/mi-repo" }
   ],
@@ -16,18 +18,27 @@
 
   "review": {
     "command": "claude",
-    "args": ["--dangerously-skip-permissions"],
-    "prompt": "/review {pr}"
+    "args": ["--dangerously-skip-permissions"]
   },
 
-  "self-review": "Haz una autorrevisión de mi PR {pr}: busca bugs y lo que mejorarías antes de pedir review, y proponme los cambios. No publiques nada en GitHub sin mi OK.",
-
-  "review-comments": "Lee todos los comentarios y reviews de la PR {pr} con gh, incluidos los hilos en el código. Para cada uno explícame qué pide y por qué, y dime si aplicarías el cambio o no y por qué. No toques el código todavía: espera a que te diga qué cambios aplicar. Cuando te lo diga, aplícalos en este worktree y haz commit. Antes del push, explícame en el chat qué has cambiado en cada punto; después haz push a la rama de la PR. Después del push, responde en GitHub a cada comentario en línea del código que hayas aplicado, en su propio hilo: explica en una o dos frases qué has cambiado e incluye el hash corto del commit. No respondas a los que no hayas aplicado.",
   "agent": "Ponte en contexto con la PR {pr} usando gh: descripción, cambios, comentarios y reviews. Resúmemelo en pocas líneas y espera a que te diga qué hacer. No toques código ni publiques nada en GitHub hasta entonces.",
-  "resolve-task": "/resolve-task {pr}",
-  "resolve-task-no-pr": "/resolve-task {pr} con un cambio: haz la implementación y todas las verificaciones como siempre, pero PARA justo antes de subir nada. No hagas push ni crees la PR. Puedes dejar el trabajo en commits locales en el worktree. Al terminar, resúmeme qué has hecho, cómo lo has verificado y qué faltaría para abrir la PR.",
 
-  "apply-comments": "Lee todos los comentarios y reviews de la PR {pr} con gh, incluidos los hilos en el código. Aplica en este worktree los cambios que piden y haz commit. Antes del push, resúmeme en el chat qué has cambiado y qué has dejado sin aplicar y por qué; después haz push a la rama de la PR. Después del push, responde en GitHub a cada comentario en línea del código que hayas aplicado, en su propio hilo: explica en una o dos frases qué has cambiado e incluye el hash corto del commit. No respondas a los que no hayas aplicado.",
+  "running_modes": {
+    "1": {
+      "review": { "prompt": "/review {pr}" },
+      "self-review": "Haz una autorrevisión de mi PR {pr}: busca bugs y lo que mejorarías antes de pedir review, y proponme los cambios. No publiques nada en GitHub sin mi OK.",
+      "review-comments": "Lee todos los comentarios y reviews de la PR {pr} con gh, incluidos los hilos en el código. Para cada uno explícame qué pide y por qué, y dime si aplicarías el cambio o no y por qué. No toques el código todavía: espera a que te diga qué cambios aplicar. Cuando te lo diga, aplícalos en este worktree y haz commit. Antes del push, explícame en el chat qué has cambiado en cada punto; después haz push a la rama de la PR. Después del push, responde en GitHub a cada comentario en línea del código que hayas aplicado, en su propio hilo: explica en una o dos frases qué has cambiado e incluye el hash corto del commit. No respondas a los que no hayas aplicado.",
+      "apply-comments": "Lee todos los comentarios y reviews de la PR {pr} con gh, incluidos los hilos en el código. Aplica en este worktree los cambios que piden y haz commit. Antes del push, resúmeme en el chat qué has cambiado y qué has dejado sin aplicar y por qué; después haz push a la rama de la PR. Después del push, responde en GitHub a cada comentario en línea del código que hayas aplicado, en su propio hilo: explica en una o dos frases qué has cambiado e incluye el hash corto del commit. No respondas a los que no hayas aplicado.",
+      "resolve-task": "/resolve-task {pr}",
+      "resolve-task-no-pr": "/resolve-task {pr} con un cambio: haz la implementación y todas las verificaciones como siempre, pero PARA justo antes de subir nada. No hagas push ni crees la PR. Puedes dejar el trabajo en commits locales en el worktree. Al terminar, resúmeme qué has hecho, cómo lo has verificado y qué faltaría para abrir la PR."
+    },
+    "2": {
+      "review-comments": "/pr-comments {pr}",
+      "apply-comments": "/pr-comments --auto {pr}",
+      "resolve-task": "/implement {pr}",
+      "github": { "reviewBots": ["github-actions"], "riskLabelPrefix": "risk:" }
+    }
+  },
 
   "github": {
     "bots": ["copilot", "dependabot", "github-actions"],

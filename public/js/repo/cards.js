@@ -42,6 +42,30 @@ export function reviewPill(item) {
 // en la tarjeta: estan en la ventana de la PR.
 const MY_REVIEW_COLOR = { APPROVED: 'green', CHANGES_REQUESTED: 'red', COMMENTED: 'amber' };
 
+// Veredicto del bot que revisa en la CI ("github.reviewBots"), aparte de las reviews de personas.
+// En gris si es de un commit anterior al ultimo: el bot todavia no ha visto lo nuevo
+const BOT_REVIEW = {
+  APPROVED: ['🤖 ✓', 'green', 'aprobó'],
+  CHANGES_REQUESTED: ['🤖 ✗', 'red', 'pidió cambios'],
+  COMMENTED: ['🤖 💬', 'amber', 'comentó'],
+};
+export function botReviewPill(item) {
+  const bot = item.botReview;
+  const look = bot && BOT_REVIEW[bot.state];
+  if (!look) return '';
+  const [text, cls, verb] = look;
+  const title = `Review automática de ${bot.author}: ${verb}${bot.stale ? ' · en un commit anterior al último' : ''}`;
+  return `<span class="gh-pill ${bot.stale ? 'gray' : cls}${bot.stale ? ' stale' : ''}" title="${escapeHtml(title)}">${text}</span>`;
+}
+
+// Etiqueta de riesgo ("github.riskLabelPrefix"): low verde, medium amarillo, high rojo
+const RISK_COLOR = { low: 'green', medium: 'amber', high: 'red' };
+export function riskPill(item) {
+  if (!item.risk) return '';
+  const level = item.risk.toLowerCase();
+  return `<span class="gh-pill risk ${RISK_COLOR[level] || 'gray'}" title="Riesgo del cambio: ${escapeHtml(item.risk)}">⚠ ${escapeHtml(item.risk)}</span>`;
+}
+
 function cardPills(item) {
   const pills = [];
   if (item.kind === 'pr') {
@@ -50,10 +74,12 @@ function cardPills(item) {
     if (item.review?.state !== 'changes' || iRequestedChanges) pills.push(reviewPill(item));
     // tu ultima review, con su color: aprobada verde, cambios pedidos rojo, comentada amarilla
     if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill ${MY_REVIEW_COLOR[item.myReview] || 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
+    pills.push(botReviewPill(item));
   }
+  pills.push(riskPill(item));
   if (item.subIssues) {
     const { completed, total } = item.subIssues;
-    pills.push(`<span class="gh-pill ${completed === total ? 'green' : 'gray'}" title="Tasks (sub-issues) completadas">🧩 ${completed}/${total}</span>`);
+    pills.push(`<span class="gh-pill ${completed === total ? 'green' : 'gray'}" title="Sub-issues completadas">🧩 ${completed}/${total}</span>`);
   }
   if (item.activity.count) pills.push(`<span title="Comentarios y reviews">💬 ${item.activity.count}</span>`);
   const openThreads = (item.threads || []).filter((t) => !t.resolved).length;
@@ -90,10 +116,12 @@ function rerequestedIcon(item) {
 }
 
 // Franja de "bloqueada": la PR cierra alguna issue cuyo Status en el tablero de Projects es
-// "Blocked", o cuyo padre (p. ej. el use case de la task) lo esta. Va arriba del todo (por
-// encima de "te toca"): es lo primero que hay que saber.
-// Devuelve [{ issue: la que esta en Blocked, via: la issue de la PR si el bloqueo viene del padre }]
+// "Blocked" o que esta "bloqueada por" otra issue abierta (dependencias de GitHub), o cuyo padre
+// (p. ej. el use case de la task) lo esta. En una issue, si otra issue abierta la bloquea. Va
+// arriba del todo (por encima de "te toca"): es lo primero que hay que saber.
+// Devuelve [{ issue: la que esta bloqueada, via: la issue de la PR si el bloqueo viene del padre }]
 function blockedIssues(item) {
+  if (item.kind === 'issue') return item.blockedBy?.length ? [{ issue: { ...item, type: item.issueType, blockedStatus: null }, via: null }] : [];
   if (item.kind !== 'pr') return [];
   const out = [];
   for (const linked of item.linkedIssues || []) {
@@ -103,11 +131,24 @@ function blockedIssues(item) {
   return out;
 }
 
+// Por que esta bloqueada: su Status en el tablero, las issues que la bloquean, o las dos cosas
+// ("blockedStatus" no viene en cargas guardadas antes de que existiera: entonces es el Status)
+function blockedReason(issue) {
+  const why = [];
+  const status = issue.blockedStatus ?? (issue.blockedBy?.length ? null : issue.status || 'Blocked');
+  if (status) why.push(`está en ${status}`);
+  if (issue.blockedBy?.length) why.push(`está bloqueada por ${issue.blockedBy.map((b) => `#${b.number} ${b.title}`).join(', ')}`);
+  return why.join(' y ');
+}
+
 function blockedBand(item) {
   const blocked = blockedIssues(item);
   if (blocked.length === 0) return '';
-  const list = blocked.map(({ issue }) => `#${issue.number}`).join(', ');
-  const title = blocked.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) está en Blocked`
+  // en una issue se dice quien la bloquea; en una PR, que issue (suya o del padre) esta bloqueada
+  const list = item.kind === 'issue'
+    ? `por ${item.blockedBy.map((b) => `#${b.number}`).join(', ')}`
+    : blocked.map(({ issue }) => `#${issue.number}`).join(', ');
+  const title = blocked.map(({ issue, via }) => `#${issue.number} ${issue.title} (${issue.type || 'issue'}) ${blockedReason(issue)}`
     + (via ? ` — es el padre de #${via.number}, que cierra esta PR` : '')).join('\n');
   return `<div class="gh-blocked-band" title="${escapeHtml(title)}">⛔ Bloqueada <span>· ${escapeHtml(list)}</span></div>`;
 }

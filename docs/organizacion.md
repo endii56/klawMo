@@ -31,7 +31,7 @@ seguridad: Host, Origin y token (ver [Seguridad](funcionalidades.md#seguridad) y
 klawMo/
 ├── server.mjs              arranque: config, seguridad, reparte cada petición, Ctrl+C
 ├── lib/                    SERVIDOR
-│   ├── config.mjs          config.json + valores por defecto, prompt de review, .klawmo/
+│   ├── config.mjs          config.json + valores por defecto, modos de trabajo, prompt de review, .klawmo/
 │   ├── http.mjs            sendJson / readJsonBody
 │   ├── static.mjs          sirve public/ desde memoria (ETag, modulepreload, token)
 │   ├── routes.mjs          la API: cada /api/... llama a su módulo
@@ -78,7 +78,7 @@ js/
 └── repo/
     ├── data.js           ★ datos de GitHub y su carga cada 30 s
     ├── constants.js      columnas, estados de review, claves "repo#numero"
-    ├── board.js          tablero: columnas, use cases, clics en tarjetas
+    ├── board.js          tablero: columnas, issues apiladas bajo su padre, clics en tarjetas
     ├── cards.js          HTML de una tarjeta
     ├── pins.js           fijar arriba / mandar al final
     ├── seen.js           círculo rojo, contador y foto de "la última vez"

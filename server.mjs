@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadConfig, statePath } from './lib/config.mjs';
+import { loadConfig, RUNNING_MODE_NAMES, statePath } from './lib/config.mjs';
 import { loadStatic, serveStatic } from './lib/static.mjs';
 import { createApi } from './lib/routes.mjs';
 import { sendJson } from './lib/http.mjs';
@@ -68,6 +68,7 @@ for (const host of HOSTS) {
   server.listen(config.port, host);
 }
 console.log(`[klawMo] escuchando en http://localhost:${config.port} (solo en ${HOSTS.join(' y ')})`);
+console.log(`[klawMo] modo de trabajo ${config.runningMode}: ${RUNNING_MODE_NAMES[config.runningMode]}`);
 for (const source of config.sources) {
   console.log(`[klawMo] fuente "${source.label}": ${source.path}`);
 }

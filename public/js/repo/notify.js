@@ -9,10 +9,12 @@ import { switchTab } from '../tabs.js';
 
 // ---- Novedades entre dos actualizaciones ----
 
+const BOT_VERDICT = { APPROVED: 'aprobada ✓', CHANGES_REQUESTED: 'pide cambios', COMMENTED: 'ha comentado' };
+
 // Compara la foto anterior con la nueva y devuelve lo que merece aviso:
 //   - PR nueva en "me piden review" (tambien cuando te la vuelven a pedir)
 //   - algo nuevo asignado a mi
-//   - mis PRs: pasan a "cambios pedidos" o a "aprobada"
+//   - mis PRs: pasan a "cambios pedidos" o a "aprobada", o el bot que revisa da un veredicto nuevo
 //   - comentarios/reviews nuevos de otra persona (no mios ni de bots) en cualquier cosa
 //     en la que participo (columnas + "involves:@me")
 export function diffGithub(prev, next) {
@@ -51,6 +53,11 @@ export function diffGithub(prev, next) {
       const st = REVIEW_DECISIONS[item.reviewDecision];
       if (old && old.reviewDecision !== item.reviewDecision && st && item.reviewDecision !== 'REVIEW_REQUIRED') {
         add('decision', item, `Tu PR: ${st.label}`);
+      }
+      // el bot que revisa en la CI ("github.reviewBots") ha dado un veredicto nuevo sobre el ultimo commit
+      const bot = item.botReview;
+      if (old && bot && !bot.stale && bot.at !== old.botReview?.at && BOT_VERDICT[bot.state]) {
+        add('decision', item, `Review automática de tu PR: ${BOT_VERDICT[bot.state]}`);
       }
     }
 
