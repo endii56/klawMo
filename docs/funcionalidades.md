@@ -256,6 +256,15 @@ y 🤖 Abrir agente; el color de la tarjeta sigue siendo solo de las personas.
 riesgo como `risk:high` salen en la tarjeta y en la ventana: **⚠ low** verde,
 **⚠ medium** amarillo, **⚠ high** rojo.
 
+**PRs apiladas**: si la rama base de una PR es la de otra PR abierta, la tarjeta
+lleva **↳ sobre #N**, y la de debajo **↑ 1 encima** (al pasar el ratón, sus
+títulos). En la ventana, la fila "Pila" enseña la pila entera desde la rama de la
+que sale, con todas sus ramificaciones, el autor y el estado de cada PR, y la
+que estás viendo resaltada. Al pulsar una se abre en la misma ventana si está
+en el tablero, y si no en GitHub. Cuentan todas las PRs abiertas del repo,
+también las de otros (menos las ramas de forks, que pueden llamarse igual sin
+ser la misma). Un cambio en una PR ajena puede tardar hasta 5 min en verse.
+
 **PRs de issues cerradas**: si la issue que cierra la PR, o su padre, ya está
 **cerrada**, la tarjeta lleva una franja neutra ("🔒 Use case cerrado · #N",
 "🔒 Task cerrada · #N") y baja **sola** al final de su columna, por debajo

@@ -82,6 +82,7 @@ js/
     ├── board.js          tablero: columnas, issues apiladas bajo su padre, clics en tarjetas
     ├── cards.js          HTML de una tarjeta
     ├── tree.js           árbol de issues (icono junto a "Asignado a mí")
+    ├── stacks.js         PRs apiladas: etiquetas de la tarjeta y fila "Pila"
     ├── pins.js           fijar arriba / mandar al final
     ├── seen.js           círculo rojo, contador y foto de "la última vez"
     ├── notify.js         qué ha cambiado y cómo se avisa

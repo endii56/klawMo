@@ -83,6 +83,7 @@
 .gh-pill.gray { color: var(--gray); }
 .gh-pill.draft { color: var(--muted); border: 1px dashed var(--border-strong); border-radius: 999px; padding: 0 7px; }
 .gh-pill.amber { color: #fbbf24; }
+.gh-pill.stack { color: #7dd3fc; }
 .gh-pill.stale { opacity: 0.75; font-style: italic; }
 .gh-pill.rereview { color: #c4b5fd; background: rgba(139,92,246,0.18); border: 1px solid rgba(139,92,246,0.45); border-radius: 999px; padding: 0 7px; }
 
@@ -182,6 +183,10 @@
   border-radius: 8px 8px 0 0;
 }
 .gh-blocked-band span { font-weight: 500; color: #fca5a5; }
+/* PRs apiladas, en la ventana: cada nivel un poco mas adentro */
+.gh-stack-pr { margin: 4px 0 0 calc(14px * (var(--depth) + 1)); color: var(--muted); }
+.gh-stack-pr .ext-link { font-weight: 400; }
+.gh-stack-pr.current b { color: #7dd3fc; }
 .gh-linked-parent { margin: 4px 0 0 14px; color: var(--muted); }
 
 /* Cerrada: la issue de la PR (o su padre) ya esta cerrada. Neutra: no es un problema, solo

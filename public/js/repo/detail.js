@@ -1,6 +1,7 @@
 // Ventana de la PR: datos (autor, rama, issues, review, checks...), descripcion y recuadro de novedades.
 
 import { escapeHtml, formatAbsolute, formatAgo } from '../core/format.js';
+import { stackTree } from './stacks.js';
 import { botReviewPill, kindTag, reviewPill, riskPill } from './cards.js';
 import { isBotAuthor, REVIEW_DECISIONS } from './constants.js';
 import { isNewEvent } from './conversation.js';
@@ -45,7 +46,7 @@ const blockerLinks = (list) => list
   .map((b) => `<a class="ext-link" href="${escapeHtml(b.url)}" target="_blank" rel="noopener noreferrer">#${b.number} ${escapeHtml(b.title)}</a>`)
   .join('<br>');
 
-export function renderMeta(item) {
+export function renderMeta(key, item) {
   const rows = [['Autor', escapeHtml(item.author)]];
   if (item.parent) {
     const p = item.parent;
@@ -59,6 +60,8 @@ export function renderMeta(item) {
   if (item.risk) rows.push(['Riesgo', riskPill(item)]);
   if (item.kind === 'pr') {
     rows.push(['Rama', `<code>${escapeHtml(item.head)}</code> → <code>${escapeHtml(item.base)}</code>`]);
+    const stack = stackTree(key, item);
+    if (stack) rows.push(['Pila', stack]);
     // issues que cierra la PR, con su Status en el tablero (resaltado si esta en Blocked) y las
     // issues abiertas que la bloquean
     if (item.linkedIssues?.length) {

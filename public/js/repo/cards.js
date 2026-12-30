@@ -7,6 +7,7 @@ import { pinButtons, pins } from './pins.js';
 import { activeReview, pushActivity, pushBand, pushRing, resolvableKeys, resolveButton, reviewBand, reviewButton, reviewRing, reviewableKeys } from './reviews.js';
 import { agentBadge } from './agents.js';
 import { unseen } from './seen.js';
+import { stackPills } from './stacks.js';
 
 // ---- Tarjetas y columnas ----
 
@@ -66,7 +67,7 @@ export function riskPill(item) {
   return `<span class="gh-pill risk ${RISK_COLOR[level] || 'gray'}" title="Riesgo del cambio: ${escapeHtml(item.risk)}">⚠ ${escapeHtml(item.risk)}</span>`;
 }
 
-function cardPills(item) {
+function cardPills(key, item) {
   const pills = [];
   if (item.kind === 'pr') {
     if (item.isDraft) pills.push('<span class="gh-pill draft" title="PR en borrador: todavía no está lista para revisar">✏️ borrador</span>');
@@ -75,6 +76,7 @@ function cardPills(item) {
     // tu ultima review, con su color: aprobada verde, cambios pedidos rojo, comentada amarilla
     if (item.myReview && MY_REVIEW[item.myReview]) pills.push(`<span class="gh-pill ${MY_REVIEW_COLOR[item.myReview] || 'gray'}" title="Tu última review">${MY_REVIEW[item.myReview]}</span>`);
     pills.push(botReviewPill(item));
+    pills.push(stackPills(key, item));
   }
   pills.push(riskPill(item));
   if (item.subIssues) {
@@ -212,6 +214,6 @@ export function renderCard(key, item) {
         <span class="gh-ago" title="Última actualización: ${escapeHtml(formatAbsolute(Date.parse(item.updatedAt)))}">${formatAgo(Date.parse(item.updatedAt))}</span>
       </div>
       <div class="gh-card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
-      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}${resolvableKeys.has(key) ? resolveButton() : ''}</div>
+      <div class="gh-card-foot"><span>${escapeHtml(item.author)}</span>${cardPills(key, item)}${reviewableKeys.has(key) && !review ? reviewButton(key) : ''}${resolvableKeys.has(key) ? resolveButton() : ''}</div>
     </div>`;
 }

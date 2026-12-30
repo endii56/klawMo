@@ -256,7 +256,8 @@ export function openModal(key, { refresh = false } = {}) {
   const scroller = document.getElementById('ghModalBody');
   const scrollTop = scroller.scrollTop;
   if (!refresh) {
-    modalReturnFocus = document.activeElement;
+    // saltando de una PR a otra de su pila, el foco vuelve a la tarjeta de la primera
+    if (modal.hidden || modalClosing) modalReturnFocus = document.activeElement;
     // la foto y los avisos de ANTES de abrirla: es lo que se compara y se ensena como novedad
     const repo = (githubData || []).find((r) => r.repoLabel === repoLabelOfKey(key));
     modalCtx = { since: snapshots.get(key) || null, events: unseen.get(key) || [], me: repo?.me || null, merge: repo?.merge || null };
@@ -277,7 +278,7 @@ export function openModal(key, { refresh = false } = {}) {
   // la lista de "Pedir review de nuevo", si la tenias abierta, sigue abierta y con lo que marcaste
   const rrPanel = refresh ? scroller.querySelector('.gh-rr-panel:not([hidden])') : null;
   const rrChecked = rrPanel ? new Map([...rrPanel.querySelectorAll('input')].map((i) => [i.value, i.checked])) : null;
-  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(item) + prActions(key, item) + `<div id="ghPrTabs" class="gh-tabs">${tabsHtml(key)}</div>` + renderBody(item) + renderConversation(item, modalCtx);
+  scroller.innerHTML = renderNews(item, modalCtx) + renderMeta(key, item) + prActions(key, item) + `<div id="ghPrTabs" class="gh-tabs">${tabsHtml(key)}</div>` + renderBody(item) + renderConversation(item, modalCtx);
   if (openState) restoreDetails(scroller, openState);
   const newRr = rrChecked && scroller.querySelector('.gh-rr-panel');
   if (newRr) {
@@ -302,6 +303,8 @@ export function openModal(key, { refresh = false } = {}) {
     animateModalOpen(key);
   } else if (refresh) {
     scroller.scrollTop = scrollTop; // una actualizacion automatica no te mueve de donde estabas leyendo
+  } else {
+    scroller.scrollTop = 0; // otra PR en la misma ventana (desde su pila)
   }
   if (!refresh) document.getElementById('ghModalClose').focus();
 }
@@ -331,6 +334,13 @@ function closeModal() {
 
 document.getElementById('ghModal').addEventListener('click', (e) => {
   if (e.target.closest('[data-close]')) { closeModal(); return; }
+  // otra PR de la pila: si esta en el tablero se abre aqui; si no (o con Ctrl/Cmd), en GitHub
+  const stackLink = e.target.closest('a[data-pr-key]');
+  if (stackLink && githubItems.has(stackLink.dataset.prKey) && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+    e.preventDefault();
+    openModal(stackLink.dataset.prKey);
+    return;
+  }
   const orcaBtn = e.target.closest('.gh-tab-orca');
   if (orcaBtn) { focusTab(orcaBtn.dataset.orca); return; }
   const tabBtn = e.target.closest('.gh-tab-link');
