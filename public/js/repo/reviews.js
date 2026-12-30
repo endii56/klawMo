@@ -184,8 +184,8 @@ export async function startResolve(key, btn) {
     const result = await postRepoAction(repoLabelOfKey(key), 'review', { pr: item.number, mode });
     if (result.ok === false) throw new Error(result.error || 'error desconocido');
     showToast(`#${item.number} en marcha`, mode === 'resolveNoPr'
-      ? 'Se ha abierto la sesión en Orca con /resolve-task: parará antes de subir y crear la PR.'
-      : 'Se ha abierto la sesión en Orca con /resolve-task.');
+      ? 'Se ha abierto la sesión en Orca con tu prompt de resolve-task-no-pr: parará antes de subir y crear la PR.'
+      : 'Se ha abierto la sesión en Orca con tu prompt de resolve-task.');
     // ya no hacen falta los botones (el worktree aparecera con la proxima carga)
     resolvableKeys.delete(key);
     for (const b of btn.parentElement.querySelectorAll('.gh-resolve-btn')) b.remove();
