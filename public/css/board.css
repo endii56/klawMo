@@ -69,6 +69,8 @@
 .gh-kind.kind-task { color: #fbbf24; border-color: rgba(251,191,36,0.6); }
 .gh-kind.kind-usecase { color: #c084fc; border-color: rgba(192,132,252,0.6); }
 .gh-kind.kind-concern { color: #fb923c; border-color: rgba(251,146,60,0.6); }
+.gh-kind.kind-project { color: #f472b6; border-color: rgba(244,114,182,0.6); }
+.gh-kind.kind-issue { color: #5eead4; border-color: rgba(94,234,212,0.6); }
 .gh-num { color: var(--muted); font-variant-numeric: tabular-nums; }
 /* CI de mis PRs: naranja latiendo (en marcha), rojo (falla), verde (pasa), gris (sin CI) */
 .gh-ci { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--gray); align-self: center; }
