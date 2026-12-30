@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/branches.css" />
 <link rel="stylesheet" href="css/board.css" />
 <link rel="stylesheet" href="css/modal.css" />
+<link rel="stylesheet" href="css/tree.css" />
 <link rel="stylesheet" href="css/chat.css" />
 <link rel="stylesheet" href="css/conversation.css" />
 <!-- el servidor cambia esta linea por un <link rel="modulepreload"> por cada modulo de js/: el
@@ -107,6 +108,23 @@
       <button class="gh-btn" id="ghRefreshBtn">↻ Actualizar</button>
     </div>
     <div id="repoContent"></div>
+  </div>
+</div>
+
+<!-- antes que la ventana de la PR: esta se abre encima del arbol -->
+<div class="gh-modal" id="treeModal" hidden>
+  <div class="gh-modal-backdrop" data-close></div>
+  <div class="gh-modal-panel tree-panel" role="dialog" aria-modal="true" aria-labelledby="treeTitle">
+    <div class="gh-modal-head">
+      <h2 id="treeTitle"></h2>
+      <div class="tree-views" id="treeViews" role="group" aria-label="Vista">
+        <button type="button" data-view="map">Esquema</button><button type="button" data-view="list">Lista</button>
+      </div>
+      <button class="gh-btn" id="treeRefresh" type="button"></button>
+      <button class="gh-icon-btn" id="treeClose" data-close aria-label="Cerrar">✕</button>
+    </div>
+    <div class="tree-summary" id="treeSummary"></div>
+    <div class="gh-modal-scroll" id="treeBody"></div>
   </div>
 </div>
 

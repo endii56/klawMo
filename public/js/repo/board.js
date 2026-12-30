@@ -12,6 +12,7 @@ import { CLOSED_RANK, PIN_RANK, pins, togglePin } from './pins.js';
 import { finishReview, resolvableKeys, reviewableKeys, selfReviewKeys, startResolve, startReview } from './reviews.js';
 import { openAgent } from './agents.js';
 import { markAllSeen, markSeen, unseen } from './seen.js';
+import { openTree } from './tree.js';
 
 // ---- Use cases con sus tasks apiladas (sub-issues de GitHub) ----
 // Segun "github.hierarchy" (llega con cada repo):
@@ -95,7 +96,14 @@ function seenButton(repo, items) {
   return `<button class="gh-col-seen" type="button" title="${label}" aria-label="${label}">${EYE_ICON}</button>`;
 }
 
-function renderColumn(repo, { key, title, empty, markAllSeen: withSeenBtn }) {
+const TREE_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 5v7.5h5M4 8h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><rect x="2" y="1.5" width="4" height="4" rx="1" fill="currentColor"/><rect x="9.5" y="6" width="4" height="4" rx="1" fill="currentColor"/><rect x="9.5" y="10.8" width="4" height="4" rx="1" fill="currentColor"/></svg>';
+
+// La columna solo apila cada issue bajo su padre: el arbol ensena todos los niveles
+function treeButton(repo) {
+  return `<button class="gh-col-tree" type="button" data-repo="${escapeHtml(repo.repoLabel)}" title="Ver el árbol de issues" aria-label="Ver el árbol de issues">${TREE_ICON}</button>`;
+}
+
+function renderColumn(repo, { key, title, empty, markAllSeen: withSeenBtn, tree }) {
   const section = repo[key];
   const rank = (item) => PIN_RANK[pins.get(itemKey(repo.repoLabel, item))] ?? (closedIssues(item).length ? CLOSED_RANK : 1);
   // sort estable: dentro de cada grupo (fijadas / normales / al final) se mantiene el orden de siempre
@@ -110,7 +118,7 @@ function renderColumn(repo, { key, title, empty, markAllSeen: withSeenBtn }) {
   const error = section.error ? `<div class="gh-error">No se pudo cargar del todo: ${escapeHtml(section.error)}</div>` : '';
   return `
     <section class="gh-col">
-      <div class="gh-col-head">${title}<span class="count">${section.items.length}</span>${withSeenBtn ? seenButton(repo, section.items) : ''}</div>
+      <div class="gh-col-head">${title}<span class="count">${section.items.length}</span>${withSeenBtn ? seenButton(repo, section.items) : ''}${tree ? treeButton(repo) : ''}</div>
       <div class="gh-col-body" data-col="${escapeHtml(`${repo.repoLabel}:${key}`)}">${error}${cards || (section.error ? '' : `<div class="gh-empty">${empty}</div>`)}</div>
     </section>`;
 }
@@ -181,6 +189,8 @@ repoContent.addEventListener('click', (e) => {
     markAllSeen(keys);
     return;
   }
+  const treeBtn = e.target.closest('.gh-col-tree');
+  if (treeBtn) { openTree(treeBtn.dataset.repo); return; }
   const card = e.target.closest('.gh-card');
   if (!card) return;
   if (e.target.closest('.gh-agent-btn')) {

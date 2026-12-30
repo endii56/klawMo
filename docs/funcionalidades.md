@@ -269,6 +269,34 @@ o lo que sea, y el padre lleva cuántas de sus sub-issues están hechas. En ese
 caso ▶ Resolver no sale en las issues que tienen sub-issues: se resuelven sus
 hijas.
 
+**Árbol de issues** (en los dos modos): la columna solo apila un nivel, así que el icono de árbol de la cabecera de
+"Asignado a mí" abre una ventana con las épicas **enteras** de lo que tienes
+asignado, a cualquier profundidad y con las issues de otros y las cerradas:
+
+- Dos vistas (se recuerda la última): **Esquema**, cajas de izquierda a derecha
+  con cada nivel en su columna y los padres siempre a la vista al bajar; y
+  **Lista**, una fila por issue con todas sus etiquetas. En el esquema, al
+  pasar por una caja sale el resto del detalle y se resaltan en rojo las issues
+  que la bloquean.
+- **Estado** de cada issue: hecha, con PR, en marcha (worktree local o Status
+  del tablero "In progress"), bloqueada o se puede empezar. Arriba, cuántas hay
+  de cada (sin contar las que agrupan a otras). Los padres llevan un anillo con
+  sus sub-issues hechas.
+- **⛔ #N**: qué issue abierta la bloquea, aunque ya tenga PR. Al pulsarlo te
+  lleva a ella dentro del árbol. En el modo 1 las dependencias de GitHub no
+  cuentan como bloqueo (`github.blockedByDependencies`), solo el Status.
+- **PR**: abierta, en borrador, aprobada, con cambios pedidos o mergeada.
+  También las apiladas sobre la rama de otra PR, que GitHub no enlaza con su
+  issue: se leen del "Resolves #N" de su descripción.
+- Al pulsar una issue se abre su ventana encima; Escape vuelve al árbol. La
+  flecha pliega y despliega su rama (las cerradas salen plegadas).
+
+Se prepara por detrás cada vez que se recarga el tablero, junto con el detalle
+de las issues que no están en él, así que al abrirlo (o al pulsar una issue)
+sale al momento. Si tiene más de un minuto se actualiza solo (~1 s) mientras lo
+ves; **↻ Actualizar** lo recarga ya. El último se guarda en
+`.klawmo/issue-tree.json`.
+
 Cada tarjeta tiene dos botones (salen al pasar por encima, o siempre si están
 activos): **📌 Fijar arriba** y **⤓ Mandar al final**. Las fijadas van primero
 en su columna y con un contorno azul; las mandadas al final, abajo y

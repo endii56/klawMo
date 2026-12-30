@@ -17,7 +17,8 @@ export const GH_COLUMNS = [
   { key: 'myPrs', title: '🚀 Mis PRs', empty: 'No tienes PRs abiertas.' },
   { key: 'reviewed', title: '🔎 Revisadas por mí', empty: 'No hay PRs abiertas que hayas revisado.' },
   // markAllSeen: ojo junto al contador para dar por vistas todas sus novedades de golpe
-  { key: 'assigned', title: '📌 Asignado a mí', empty: 'Nada asignado.', markAllSeen: true },
+  // tree: icono que abre el arbol de issues (tree.js)
+  { key: 'assigned', title: '📌 Asignado a mí', empty: 'Nada asignado.', markAllSeen: true, tree: true },
 ];
 
 export const itemKey = (repoLabel, item) => `${repoLabel}#${item.number}`;

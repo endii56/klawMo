@@ -14,9 +14,11 @@ let modalAnims = [];
 
 const motionOk = () => !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Rectangulo de la tarjeta de esa PR si se ve en pantalla (si no, no hay de donde salir)
+// Rectangulo de la tarjeta de esa PR (o de su fila en el arbol de issues, si esta abierto) si se ve
+// en pantalla (si no, no hay de donde salir)
 function visibleCardRect(key) {
-  const card = key && document.querySelector(`.gh-card[data-key="${CSS.escape(key)}"]`);
+  const from = document.getElementById('treeModal').hidden ? '.gh-card' : '.tree-row';
+  const card = key && document.querySelector(`${from}[data-key="${CSS.escape(key)}"]`);
   const r = card?.getBoundingClientRect();
   return r && r.width && r.bottom > 0 && r.top < window.innerHeight ? r : null;
 }

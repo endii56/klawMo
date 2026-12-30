@@ -21,6 +21,8 @@ export let githubRefreshError = null;
 export let githubStale = false;
 const STALE_RETRY_MS = 2000;
 export const githubItems = new Map(); // clave "repo#numero" -> item de las columnas (para abrir la ventana)
+// issues abiertas desde el arbol que no estan en ninguna columna (de otros, cerradas...)
+export const offBoardItems = new Map();
 
 // ---- Carga y actualizacion automatica ----
 

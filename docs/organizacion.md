@@ -42,6 +42,7 @@ klawMo/
 │   ├── pricing.mjs         precios de serie y coste por modelo
 │   ├── branches.mjs        ramas, worktrees y sus PRs
 │   ├── github.mjs          tablero de GitHub (GraphQL) + copia en .klawmo/github-cache.json
+│   ├── issue-tree.mjs      árbol de issues: épicas enteras de lo que tengo asignado
 │   ├── orca.mjs            lanzar review, localizar su pestaña, escribirle
 │   └── exec.mjs            ejecutar comandos (en Windows o dentro de WSL)
 ├── public/                 PÁGINA
@@ -80,6 +81,7 @@ js/
     ├── constants.js      columnas, estados de review, claves "repo#numero"
     ├── board.js          tablero: columnas, issues apiladas bajo su padre, clics en tarjetas
     ├── cards.js          HTML de una tarjeta
+    ├── tree.js           árbol de issues (icono junto a "Asignado a mí")
     ├── pins.js           fijar arriba / mandar al final
     ├── seen.js           círculo rojo, contador y foto de "la última vez"
     ├── notify.js         qué ha cambiado y cómo se avisa
@@ -148,6 +150,7 @@ pesan lo mismo, gana la última.
 | `branches.css` | Tablas de ramas |
 | `board.css` | Tablero, tarjetas y sus franjas, borde de review en curso |
 | `modal.css` | Ventana de la PR, animación, novedades, datos |
+| `tree.css` | Ventana del árbol de issues |
 | `chat.css` | Chat de la review |
 | `conversation.css` | Línea de tiempo, hilos de código, commits, Markdown de GitHub |
 

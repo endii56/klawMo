@@ -1,0 +1,106 @@
+/* ---- Arbol de issues: ventana (la base es .gh-modal) que se abre desde "Asignado a mi" ---- */
+body.tree-modal-open { overflow: hidden; }
+.gh-modal-panel.tree-panel { width: min(1500px, 100%); animation: drawer-in 0.2s ease-out; }
+.tree-panel .gh-modal-head { align-items: center; }
+.tree-summary { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 18px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.tree-summary:empty { display: none; }
+.tree-legend { display: inline-flex; align-items: center; gap: 6px; }
+.tree-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+.tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.tree > li + li { margin-top: 14px; }
+/* Lista: hilo que baja del padre (11px = centro de su flecha) y entra en cada hija con un codo */
+.tree.list ul { padding-left: 24px; }
+.tree.list ul > li { position: relative; }
+.tree.list ul > li::before { content: ''; position: absolute; left: -13px; top: 0; bottom: 0; border-left: 1px solid var(--border-strong); }
+.tree.list ul > li:last-child::before { bottom: auto; height: 16px; }
+.tree.list ul > li::after { content: ''; position: absolute; left: -13px; top: 16px; width: 11px; border-top: 1px solid var(--border-strong); }
+
+.tree-row { display: flex; align-items: center; gap: 4px; min-height: 32px; padding-right: 6px; border-radius: 8px; }
+.tree-row:hover { background: var(--panel-2); }
+.tree-row.loading { opacity: 0.55; cursor: progress; }
+.tree-row.flash { animation: tree-flash 1.6s ease-out; }
+@keyframes tree-flash { 0%, 40% { background: rgba(var(--accent-rgb),0.28); } }
+.tree-toggle { flex: none; width: 22px; height: 26px; padding: 0; border: none; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+button.tree-toggle { cursor: pointer; }
+button.tree-toggle:hover { color: var(--text); }
+button.tree-toggle[aria-expanded="true"] { transform: rotate(90deg); }
+.tree-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 4px; border: none; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.tree-toggle:focus-visible, .tree-open:focus-visible, .tree-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tree-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree > li > .tree-row .tree-title { font-weight: 650; }
+.tree-row.done .tree-title { color: var(--muted); }
+.tree-count { flex: none; color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tree-chips { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 48%; }
+.tree-chip { border: 1px solid var(--border-strong); border-radius: 999px; padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--muted); text-decoration: none; white-space: nowrap; }
+a.tree-chip:hover { border-color: currentColor; }
+.tree-chip.red { color: #fca5a5; border-color: rgba(239,68,68,0.45); }
+.tree-chip.amber { color: #fbbf24; border-color: rgba(251,191,36,0.4); }
+.tree-chip.green { color: var(--green); border-color: rgba(52,211,153,0.45); }
+.tree-chip.blue { color: #60a5fa; border-color: rgba(96,165,250,0.5); }
+.tree-who { color: var(--muted); font-size: 11.5px; align-self: center; }
+
+/* estado: color con significado propio, igual en todos los temas. Tambien cambia la forma */
+.tree-dot { flex: none; position: relative; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted); }
+.tree-dot.done { border-color: var(--green); background: var(--green); }
+.tree-dot.done::after { content: ''; position: absolute; left: 3px; top: 0; width: 3px; height: 6px; border: solid #0b1a14; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.tree-dot.pr { border-color: #60a5fa; background: radial-gradient(circle, #60a5fa 0 2.5px, transparent 3px); }
+.tree-dot.progress { border-color: #fbbf24; background: linear-gradient(90deg, #fbbf24 50%, transparent 50%); }
+.tree-dot.blocked { border-color: var(--red); }
+.tree-dot.blocked::after { content: ''; position: absolute; left: 1px; right: 1px; top: 4px; border-top: 2px solid var(--red); }
+.tree-ring { flex: none; width: 14px; height: 14px; border-radius: 50%; background: conic-gradient(var(--green) var(--done), var(--border-strong) 0); -webkit-mask: radial-gradient(circle, transparent 4px, #000 4.5px); mask: radial-gradient(circle, transparent 4px, #000 4.5px); }
+
+/* ---- Esquema: cajas de izquierda a derecha, cada nivel en su columna ----
+   Cada padre queda a la altura de su primera hija y es "sticky": al bajar por una rama larga, sus
+   padres siguen a la vista. Por eso la raya horizontal va en la caja (se mueve con ella) y la
+   vertical en el <li>. --mid es la mitad del alto de una caja. */
+.tree.map { --box-w: 228px; --box-h: 58px; --mid: 29px; --gap: 34px; --line: var(--border-strong); width: max-content; }
+.tree.map li { display: flex; align-items: flex-start; position: relative; }
+.tree.map li + li { margin-top: 8px; }
+.tree.map > li + li { margin-top: 26px; }
+.tree.map ul { margin-left: var(--gap); }
+.tree.map ul > li::before { content: ''; position: absolute; left: calc(var(--gap) / -2); top: -8px; bottom: 0; border-left: 2px solid var(--line); }
+.tree.map ul > li:first-child::before { top: var(--mid); }
+.tree.map ul > li:last-child::before { bottom: auto; height: calc(var(--mid) + 9px); }
+.tree.map ul > li:only-child::before { display: none; }
+.tree-box { position: sticky; top: 0; z-index: 1; flex: none; width: var(--box-w); height: var(--box-h); padding: 0; background: var(--panel-2); border: 1px solid var(--border-strong); border-left: 4px solid var(--state, var(--border-strong)); }
+.tree-box:hover { border-color: var(--accent); border-left-color: var(--state, var(--accent)); }
+.tree-box.done { --state: var(--green); }
+.tree-box.pr { --state: #60a5fa; }
+.tree-box.progress { --state: #fbbf24; }
+.tree-box.blocked { --state: var(--red); }
+.tree-box.ready { --state: var(--muted); }
+.tree-box.parent { --state: var(--accent); background: rgba(var(--accent-rgb),0.1); }
+.tree-box.parent.done { --state: var(--green); }
+.tree-box.done:not(.parent) { opacity: 0.65; }
+.tree.map ul > li > .tree-box::before, .tree-box.open::after { content: ''; position: absolute; top: calc(var(--mid) - 2px); width: calc(var(--gap) / 2); border-top: 2px solid var(--line); }
+.tree.map ul > li > .tree-box::before { right: calc(100% + 4px); }
+.tree-box.open::after { left: calc(100% + 1px); }
+.tree-box .tree-open { align-self: stretch; flex-direction: column; align-items: stretch; justify-content: center; gap: 2px; padding: 4px 8px; }
+.tree-box-top { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.tree-box .tree-title { font-size: 12px; line-height: 1.25; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.tree-box.parent .tree-open { padding-right: 16px; }
+.tree-box .tree-chips { position: absolute; top: 3px; right: 6px; max-width: none; flex-wrap: nowrap; }
+.tree-box .tree-chip { padding: 0 6px; font-size: 10px; line-height: 16px; background: var(--panel); }
+/* boton de plegar, sobre la raya que sale hacia las hijas */
+.tree-box .tree-toggle { position: absolute; z-index: 2; right: -10px; top: calc(var(--mid) - 11px); width: 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--panel); font-size: 10px; line-height: 1; }
+.tree-box.is-blocker { opacity: 1; border-color: var(--red); box-shadow: 0 0 0 2px rgba(239,68,68,0.45); }
+
+.tree-views { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+.tree-views button { border: none; background: none; color: var(--muted); padding: 5px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+.tree-views button:hover { color: var(--text); }
+.tree-views button[aria-pressed="true"] { background: rgba(var(--accent-rgb),0.18); color: var(--text); }
+.tree-views button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+@media (max-width: 760px) {
+  .tree-panel .gh-modal-head { flex-wrap: wrap; }
+  .tree.list .tree-row { flex-wrap: wrap; padding-bottom: 4px; }
+  .tree.list .tree-open { flex-basis: calc(100% - 30px); }
+  .tree.list .tree-chips { max-width: 100%; padding-left: 30px; justify-content: flex-start; }
+  .tree.list ul { padding-left: 14px; }
+  .tree.list ul > li::before, .tree.list ul > li::after { left: -5px; }
+  .tree.list ul > li::after { width: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-modal-panel.tree-panel, .tree-row.flash { animation: none; }
+}

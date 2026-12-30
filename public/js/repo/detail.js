@@ -54,6 +54,8 @@ export function renderMeta(item) {
   if (item.subIssues) rows.push(['Sub-issues', `${item.subIssues.completed} de ${item.subIssues.total} completadas`]);
   // issues abiertas que la bloquean (dependencias de GitHub)
   if (item.kind === 'issue' && item.blockedBy?.length) rows.push(['Bloqueada por', blockerLinks(item.blockedBy)]);
+  // solo se sabe en las abiertas desde el arbol: en el tablero estan todas abiertas
+  if (item.kind === 'issue' && item.state === 'CLOSED') rows.push(['Estado', '<span class="gh-pill closed-state">🔒 cerrada</span>']);
   if (item.risk) rows.push(['Riesgo', riskPill(item)]);
   if (item.kind === 'pr') {
     rows.push(['Rama', `<code>${escapeHtml(item.head)}</code> → <code>${escapeHtml(item.base)}</code>`]);

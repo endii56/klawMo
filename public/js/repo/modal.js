@@ -8,7 +8,7 @@ import { CHAT_POLL_MS, chat, openTabChat, pollChat, stopChat, syncChat } from '.
 import { activeReview, realReview, startReview } from './reviews.js';
 import { isBotAuthor, repoLabelOfKey } from './constants.js';
 import { renderConversation } from './conversation.js';
-import { githubData, githubItems, refreshNow } from './data.js';
+import { githubData, githubItems, offBoardItems, refreshNow } from './data.js';
 import { renderBody, renderMeta, renderNews } from './detail.js';
 import { animateModalClose, animateModalOpen, stopModalAnims } from './modal-anim.js';
 import { markSeen, saveSnapshots, snapshotOf, snapshots, unseen } from './seen.js';
@@ -246,7 +246,7 @@ async function markReady(btn) {
 }
 
 export function openModal(key, { refresh = false } = {}) {
-  const item = githubItems.get(key);
+  const item = githubItems.get(key) || offBoardItems.get(key);
   if (!item) return;
   const modal = document.getElementById('ghModal');
   const scroller = document.getElementById('ghModalBody');
@@ -260,8 +260,10 @@ export function openModal(key, { refresh = false } = {}) {
   modalKey = key;
   markSeen(key);
   // la estas viendo: la proxima vez se comparara con como esta ahora
-  snapshots.set(key, snapshotOf(item, Date.now(), true));
-  saveSnapshots();
+  if (githubItems.has(key)) {
+    snapshots.set(key, snapshotOf(item, Date.now(), true));
+    saveSnapshots();
+  }
 
   document.getElementById('ghModalTitle').innerHTML =
     `${kindTag(item)} ${item.isDraft ? '<span title="Borrador">✏️</span> ' : ''}${escapeHtml(item.title)} <span class="gh-num">#${item.number}</span>`;
