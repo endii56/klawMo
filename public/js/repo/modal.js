@@ -47,13 +47,14 @@ function restoreDetails(root, state) {
 
 // Botones de mis PRs, entre la info y la descripcion:
 //   "Pasar a Ready"        si esta en borrador
-//   "Revisar Comentarios"  si ya tiene review (comentada, aprobada o con cambios pedidos): Claude
+//   "Revisar Comentarios"  si ya tiene review, de una persona o del bot de la CI: Claude
 //   "Aplicar Cambios"      explica cada comentario, o los aplica directamente, en el worktree de la rama
 //   "Pedir review de nuevo" a quienes ya la hicieron (sin bots ni a quien ya tiene la peticion)
 //   "Mergear"              si no es borrador; activo solo si GitHub deja (mergeStateStatus)
 //   "Abrir agente"         con review: Claude libre en el worktree de la rama, para lo que no es
 //                          de la review (no la ocupa: siempre activo)
 const COMMENTED_STATES = new Set(['commented', 'approved', 'changes']);
+const BOT_REVIEW_STATES = new Set(['COMMENTED', 'APPROVED', 'CHANGES_REQUESTED']); // sin las descartadas (DISMISSED)
 const MERGEABLE = new Set(['CLEAN', 'UNSTABLE', 'HAS_HOOKS']);
 const MERGE_WHY = {
   BLOCKED: 'Falta una aprobación o un check obligatorio',
@@ -62,6 +63,9 @@ const MERGE_WHY = {
   UNKNOWN: 'GitHub aún está calculando si se puede mergear',
 };
 const MERGE_METHOD = { SQUASH: 'se juntarán todos los commits en uno', MERGE: 'con un commit de merge', REBASE: 'poniendo los commits encima de la base (rebase)' };
+
+// ¿Tiene ya alguna review que mirar? De una persona o de un bot de "github.reviewBots"
+const hasReview = (item) => COMMENTED_STATES.has(item.review?.state) || BOT_REVIEW_STATES.has(item.botReview?.state);
 
 // quienes han dejado review y se les puede volver a pedir
 function reviewersToAsk(item) {
@@ -87,7 +91,7 @@ function prActions(key, item) {
     const checks = ask.map((n) => `<label class="gh-rr-who"><input type="checkbox" value="${escapeHtml(n)}" checked> ${escapeHtml(n)}</label>`).join('');
     extra = `<div class="gh-rr-panel" hidden>${checks}<button class="gh-ready-btn" type="button" data-action="rerequest-send">Pedir</button></div>`;
   }
-  if (COMMENTED_STATES.has(item.review?.state)) {
+  if (hasReview(item)) {
     const live = activeReview(key, item);
     const busy = realReview(key) || (live && live.kind !== 'pinned');
     const attrs = busy ? ' disabled title="Claude ya está trabajando en esta PR: háblale desde el chat"' : '';

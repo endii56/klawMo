@@ -248,7 +248,9 @@ mezclarse con las reviews de personas: **🤖 ✓** verde (aprobó), **🤖 ✗*
 último, sale en gris y cursiva: el bot todavía no ha mirado lo nuevo. En la
 ventana va en la fila "Review automática" (quién y cuándo), en 🆕 Novedades
 sale si ha cambiado ("Review automática: comentada → cambios pedidos") y en
-**tus** PRs avisa cuando da un veredicto nuevo sobre el último commit.
+**tus** PRs avisa cuando da un veredicto nuevo sobre el último commit. También
+basta con su review para que salgan 💬 Revisar Comentarios, 🛠️ Aplicar Cambios
+y 🤖 Abrir agente; el color de la tarjeta sigue siendo solo de las personas.
 
 **Riesgo** (`github.riskLabelPrefix`, de serie en el modo 2): las etiquetas de
 riesgo como `risk:high` salen en la tarjeta y en la ventana: **⚠ low** verde,
