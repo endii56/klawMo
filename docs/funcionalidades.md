@@ -145,6 +145,13 @@ trabajo sobre **tus** PRs tiene su texto y su color: 🔍 autorrevisión (cian),
 tres se abren en el espacio de Orca del **worktree de la rama** si lo tienes,
 y si no en la carpeta principal (al lanzarlo, el aviso te dice dónde).
 
+**Qué worktree es**: da igual en qué carpeta del disco esté, vale cualquiera de
+`git worktree list`. Si tu rama local no se llama como la de la PR (p. ej.
+`mi-rama.copia` que sigue a `origin/mi-rama`), se reconoce por su upstream; si
+varios worktrees siguen a la misma rama, no se elige ninguno. Con la misma regla
+se sabe qué pestañas de Orca y qué sesiones de Claude son del repo. La lista se
+guarda un minuto: un worktree recién creado puede tardar eso en contar.
+
 **✓ Terminar**: la franja y el chat llevan un ✓ para dar por terminada
 cualquier review desde klawMo sin cerrar su pestaña de Orca (p. ej. ya
 aplicaste los cambios y no quieres verla más como "lista"). Se guarda en
